@@ -1,0 +1,4 @@
+/* The static build's Vite root is static-reader/, so point Tailwind at the
+   reader components explicitly. */
+@import '../../css/app.css';
+@source '..';

@@ -42,6 +42,8 @@ export default defineConfig({
             'node_modules/**',
             'public/**',
             'bootstrap/ssr/**',
+            'dist-static/**',
+            'static-reader/public/**',
             'tailwind.config.js',
             'resources/js/actions/**',
             'resources/js/components/ui/*',
@@ -65,6 +67,8 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            'dist-static/**',
+            'static-reader/public/**',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

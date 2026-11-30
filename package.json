@@ -5,6 +5,8 @@
     "scripts": {
         "build": "vp build",
         "build:ssr": "vp build && vp build --ssr",
+        "build:static": "vp build --config vite.static.config.ts && node scripts/static-reader-routes.mjs",
+        "preview:static": "vp preview --config vite.static.config.ts",
         "dev": "vp dev",
         "check": "vp check",
         "check:fix": "vp check --fix",

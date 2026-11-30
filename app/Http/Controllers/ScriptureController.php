@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Book;
 use App\Models\Chapter;
 use App\Models\HebrewWord;
+use App\Services\ReaderPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,8 @@ use Inertia\Response;
 
 class ScriptureController extends Controller
 {
+    public function __construct(private readonly ReaderPresenter $reader) {}
+
     public function home(): Response|RedirectResponse
     {
         $chapter = Chapter::query()->published()->with('book')->orderBy('book_id')->orderBy('number')->first();
@@ -29,27 +32,8 @@ class ScriptureController extends Controller
 
         return Inertia::render('Scripture/Show', [
             'book' => $book->only('id', 'slug', 'name', 'hebrew_name'),
-            'chapter' => [
-                'id' => $selected->id,
-                'number' => $selected->number,
-                'passages' => $selected->passages->map(fn ($passage) => [
-                    'id' => $passage->id,
-                    'reference' => $passage->reference,
-                    'hebrew_text' => $passage->hebrew_text,
-                    'english_text' => $passage->english_text,
-                    'words' => $passage->hebrewWords->map(fn ($word) => [
-                        'id' => $word->id,
-                        'position' => $word->position,
-                        'hebrew' => $word->hebrew,
-                        'normalized' => $word->normalized,
-                        'transliteration' => $word->transliteration,
-                        'english_gloss' => $word->english_gloss,
-                        'has_lemma' => $word->lemma !== null,
-                    ]),
-                ]),
-            ],
-            'books' => Book::query()->whereHas('publishedChapters')->with(['publishedChapters:id,book_id,number'])
-                ->orderBy('position')->get(['id', 'slug', 'name']),
+            'chapter' => $this->reader->chapter($selected),
+            'books' => $this->reader->navigationBooks(),
             'chapters' => $book->publishedChapters()->get(['id', 'number']),
         ]);
     }
@@ -154,14 +138,10 @@ class ScriptureController extends Controller
             : $biblicalQuery->forPage($biblicalPage, $biblicalPerPage)->get();
 
         return response()->json([
-            'word' => $word->only('id', 'hebrew', 'normalized', 'transliteration', 'english_gloss', 'morphology', 'enrichment'),
+            'word' => $this->reader->word($word),
             'review' => (bool) $request->user()?->is_admin ? $this->reviewData($word) : null,
-            'lemma' => $word->lemma?->only(
-                'id', 'hebrew', 'normalized', 'transliteration', 'definition', 'alternate_definitions',
-                'root', 'strongs_number', 'base_strongs_number', 'source_lexical_id',
-                'lexicon_morphology', 'source_reference',
-            ),
-            'match_type' => $confirmedLemma ? 'confirmed_lemma' : ($word->lemma_id === null ? 'unresolved_form' : 'exact_written_form'),
+            'lemma' => $this->reader->lemma($word->lemma),
+            'match_type' => $this->reader->matchType($word),
             'occurrence_count' => $occurrenceCount,
             'pagination' => [
                 'page' => $page,
@@ -194,15 +174,7 @@ class ScriptureController extends Controller
                 'id', 'source', 'raw_reference', 'normalized_reference', 'book',
                 'chapter', 'verse', 'source_position', 'source_url',
             )),
-            'sources' => [
-                'hebrew_scripture' => data_get($word->enrichment, 'sources.hebrew_scripture') ?? $word->passage->chapter->source_url,
-                'english_context' => $word->passage->reference,
-                'morphology' => data_get($word->enrichment, 'lemma.source') === 'brithamashiach-morphology'
-                    ? rtrim((string) config('services.brit_hamashiach.url'), '/').'/api/volume/morphology/'.rawurlencode($word->hebrew)
-                    : null,
-                'supporting_lexicon' => $word->lemma?->source_reference,
-                'annotation' => data_get($word->enrichment, 'sources.annotation'),
-            ],
+            'sources' => $this->reader->sources($word),
         ]);
     }
 }

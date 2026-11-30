@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { isStaticReader } from '@/lib/reader';
 </script>
 
 <template>
@@ -18,7 +19,12 @@ import { Link } from '@inertiajs/vue3';
                     <Link href="/concordance" class="hover:text-stone-950"
                         >Concordance</Link
                     >
-                    <a href="/admin" class="hover:text-stone-950">Admin</a>
+                    <a
+                        v-if="!isStaticReader"
+                        href="/admin"
+                        class="hover:text-stone-950"
+                        >Admin</a
+                    >
                 </nav>
             </div>
         </header>

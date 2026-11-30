@@ -605,7 +605,6 @@ class ScriptureImporter
     /** @param list<string> $references */
     private function syncBiblicalReferences(Lemma $lemma, array $references, string $sourceUrl): void
     {
-        $references = array_values($references);
         $existing = BiblicalReference::query()
             ->where('lemma_id', $lemma->id)
             ->where('source', 'Brit HaMashiach morphology')

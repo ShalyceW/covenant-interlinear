@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { fetchWordStudy, wordStudyLoaderKey } from '@/lib/wordStudy';
 
 const props = defineProps<{ wordId: number | null }>();
 const emit = defineEmits<{ close: [] }>();
+const loadWordStudy = inject(wordStudyLoaderKey, fetchWordStudy);
 const loading = ref(false);
 const study = ref<any>(null);
 const occurrencePage = ref(1);
@@ -30,15 +32,7 @@ async function loadStudy(page = 1, biblePage = 1) {
     loading.value = true;
     occurrencePage.value = page;
     biblicalPage.value = biblePage;
-    const parameters = new URLSearchParams({
-        page: String(page),
-        bible_page: String(biblePage),
-    });
-    const response = await fetch(
-        `/word-study/${props.wordId}?${parameters.toString()}`,
-        { headers: { Accept: 'application/json' } },
-    );
-    study.value = response.ok ? await response.json() : null;
+    study.value = await loadWordStudy(props.wordId, page, biblePage);
     selectedGloss.value =
         study.value?.word?.english_gloss ||
         study.value?.review?.gloss_options?.[0] ||
