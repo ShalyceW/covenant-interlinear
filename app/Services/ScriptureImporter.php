@@ -605,22 +605,44 @@ class ScriptureImporter
     /** @param list<string> $references */
     private function syncBiblicalReferences(Lemma $lemma, array $references, string $sourceUrl): void
     {
+        $references = array_values($references);
+        $existing = BiblicalReference::query()
+            ->where('lemma_id', $lemma->id)
+            ->where('source', 'Brit HaMashiach morphology')
+            ->orderBy('source_position')
+            ->pluck('raw_reference')
+            ->all();
+
+        // Common lemmas carry thousands of references and are synced once per word
+        // occurrence, so skip the write entirely when nothing has changed.
+        if ($existing === $references) {
+            return;
+        }
+
+        $now = now();
+        $rows = [];
         foreach ($references as $position => $rawReference) {
             $normalized = $this->normalizeBiblicalReference($rawReference);
-            BiblicalReference::query()->updateOrCreate(
-                [
-                    'lemma_id' => $lemma->id,
-                    'source' => 'Brit HaMashiach morphology',
-                    'source_position' => $position + 1,
-                ],
-                [
-                    'raw_reference' => $rawReference,
-                    'normalized_reference' => $normalized['normalized_reference'],
-                    'book' => $normalized['book'],
-                    'chapter' => null,
-                    'verse' => null,
-                    'source_url' => $sourceUrl,
-                ],
+            $rows[] = [
+                'lemma_id' => $lemma->id,
+                'source' => 'Brit HaMashiach morphology',
+                'source_position' => $position + 1,
+                'raw_reference' => $rawReference,
+                'normalized_reference' => $normalized['normalized_reference'],
+                'book' => $normalized['book'],
+                'chapter' => null,
+                'verse' => null,
+                'source_url' => $sourceUrl,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            BiblicalReference::query()->upsert(
+                $chunk,
+                ['lemma_id', 'source', 'source_position'],
+                ['raw_reference', 'normalized_reference', 'book', 'chapter', 'verse', 'source_url', 'updated_at'],
             );
         }
 
