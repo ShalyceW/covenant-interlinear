@@ -50,6 +50,25 @@ Each chapter imports in its own database transaction. Reimports are idempotent, 
 - Only published chapters appear in the reader, concordance, word-study occurrences, and print view.
 - Use the reader controls for glosses, transliteration, English visibility, type size, and printing.
 
+## Static reader (GitHub Pages)
+
+The public reader is also published as a static site at `https://shalycew.github.io/covenant-interlinear/`, with no PHP server. It reuses the same Vue pages and components; only data access differs.
+
+- `php artisan reader:export-static` writes the published chapters, word studies, Hebrew Bible references, and concordance index to `static-reader/public/data` as sharded JSON. That directory is committed, so every deployment ships the most recent export.
+- `npm run build:static` builds `dist-static/` (entry point `static-reader/index.html`, Vite config `vite.static.config.ts`, base path `/covenant-interlinear/`). `npm run preview:static` serves it locally.
+- `.github/workflows/static-reader.yml` builds and deploys to GitHub Pages on every push to `main` that touches the reader or its data, or manually from the Actions tab. In the repository’s **Settings → Pages**, the source must be **GitHub Actions**.
+
+To refresh the published site after imports, enrichment, or editorial changes:
+
+```bash
+php artisan reader:export-static
+git add static-reader/public/data
+git commit -m "Refresh static reader data"
+git push
+```
+
+Only published chapters are exported. Editorial review controls are not part of the static site; they remain in the Laravel application.
+
 ## Quality checks
 
 ```bash

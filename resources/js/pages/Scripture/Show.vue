@@ -4,6 +4,7 @@ import PublicShell from '@/components/PublicShell.vue';
 import WordStudyPanel from '@/components/WordStudyPanel.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
+import { readerUrl } from '@/lib/reader';
 
 const props = defineProps<{
     book: any;
@@ -116,7 +117,11 @@ function go(bookSlug: string, chapter = 1) {
                         A+
                     </button>
                     <a
-                        :href="`/library/${book.slug}/${chapter.number}/print`"
+                        :href="
+                            readerUrl(
+                                `/library/${book.slug}/${chapter.number}/print`,
+                            )
+                        "
                         target="_blank"
                         class="tool-button"
                         >Print</a

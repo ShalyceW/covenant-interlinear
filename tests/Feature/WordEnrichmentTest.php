@@ -19,6 +19,34 @@ test('surface transliteration handles vowel letters prefixes overrides and suffi
         ->and($transliterator->transliterate('וּנְפִי'))->toBe('u-Nefi');
 });
 
+test('names are matched as whole words after prefixes and checked against the gloss', function () {
+    $transliterator = app(HebrewTransliterator::class);
+
+    // Maqaf compounds keep their hyphens before a name.
+    expect($transliterator->transliterate('אֶל־בְּנֵי־לָמָן', 'to-the-sons-of-Laman'))->toBe('el-benei-Laman')
+        ->and($transliterator->transliterate('לְחִי־נְפִי', 'Lehi-Nephi'))->toBe('Lehi-Nefi')
+        // Words that only end in a name's letters are not that name.
+        ->and($transliterator->transliterate('חֶלָּמָן', 'Helaman'))->not->toContain('Laman')
+        ->and($transliterator->transliterate('חֲמִשָּׁה', 'five'))->not->toContain('Mosheh')
+        ->and($transliterator->transliterate('נוּסָם', 'their-fleeing'))->not->toContain('Sam')
+        // Homographs follow the gloss.
+        ->and($transliterator->transliterate('לָבָן', 'white'))->toBe('lavan')
+        ->and($transliterator->transliterate('לָבָן', 'Laban'))->toBe('Lavan')
+        ->and($transliterator->transliterate('וַיּוֹסֶף', 'and-continued'))->not->toContain('Yosef')
+        ->and($transliterator->usesOverride('לָבָן', 'white'))->toBeFalse()
+        ->and($transliterator->usesOverride('בִּירוּשָׁלֵם', 'in-Jerusalem'))->toBeTrue();
+});
+
+test('final ai and furtive patah are transliterated', function () {
+    $transliterator = app(HebrewTransliterator::class);
+
+    expect($transliterator->transliterate('אֵלַי'))->toBe('elai')
+        ->and($transliterator->transliterate('אֲדֹנָי'))->toBe('adonai')
+        ->and($transliterator->transliterate('רוּחַ'))->toBe('ruach')
+        ->and($transliterator->transliterate('מָשִׁיחַ'))->toBe('mashiach')
+        ->and($transliterator->transliterate('בָּרַח'))->toBe('barach');
+});
+
 test('chapter enrichment is contextual idempotent and preserves editorial corrections', function () {
     Http::fake([
         'https://brithamashiach.org/api/volume/morphology/*' => Http::response(['parses' => [[

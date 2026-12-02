@@ -13,6 +13,8 @@ return [
         'ירושלם' => 'Yerushalem',
         'יהוה' => 'YHWH',
         'שריה' => 'Sariah',
+        // Ends in the letters of למן (Laman); the gloss keeps it from matching other words.
+        'חלמן' => ['transliteration' => 'Chelaman', 'gloss' => 'Helaman'],
     ],
 
     'local_lemmas' => [

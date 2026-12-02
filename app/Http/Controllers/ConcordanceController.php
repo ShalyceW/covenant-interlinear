@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\HebrewWord;
 use App\Services\HebrewTokenizer;
+use App\Services\ReaderPresenter;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ConcordanceController extends Controller
 {
-    public function __invoke(Request $request, HebrewTokenizer $tokenizer): Response
+    public function __invoke(Request $request, HebrewTokenizer $tokenizer, ReaderPresenter $reader): Response
     {
         $search = trim((string) $request->string('q'));
         $normalized = $tokenizer->normalize($search);
@@ -21,13 +22,15 @@ class ConcordanceController extends Controller
                 ->with('lemma')
                 ->whereHas('passage.chapter', fn ($query) => $query->whereNotNull('published_at'))
                 ->where(function ($query) use ($search, $normalized): void {
+                    // A non-Hebrew search normalizes to an empty string, which
+                    // would otherwise match every word through LIKE '%%'.
                     $query->where('hebrew', 'like', "%{$search}%")
-                        ->orWhere('normalized', 'like', "%{$normalized}%")
+                        ->when($normalized !== '', fn ($query) => $query->orWhere('normalized', 'like', "%{$normalized}%"))
                         ->orWhere('transliteration', 'like', "%{$search}%")
                         ->orWhere('english_gloss', 'like', "%{$search}%")
                         ->orWhereHas('lemma', fn ($lemma) => $lemma
                             ->where('hebrew', 'like', "%{$search}%")
-                            ->orWhere('normalized', 'like', "%{$normalized}%")
+                            ->when($normalized !== '', fn ($lemma) => $lemma->orWhere('normalized', 'like', "%{$normalized}%"))
                             ->orWhere('transliteration', 'like', "%{$search}%")
                             ->orWhere('definition', 'like', "%{$search}%")
                             ->orWhere('strongs_number', 'like', "%{$search}%"));
@@ -36,8 +39,8 @@ class ConcordanceController extends Controller
                 ->get();
         }
 
-        $results = $words->groupBy(fn ($word) => $word->hasConfirmedLemma() ? "lemma:{$word->lemma_id}" : "form:{$word->normalized}")
-            ->map(function ($group): array {
+        $results = $words->groupBy(fn ($word) => $reader->groupKey($word))
+            ->map(function ($group) use ($reader): array {
                 $word = $group->first();
                 $hasLemma = $word->hasConfirmedLemma() && $word->lemma !== null;
                 $countQuery = HebrewWord::query()
@@ -54,9 +57,7 @@ class ConcordanceController extends Controller
                     'definition' => $hasLemma ? $word->lemma->definition : $word->english_gloss,
                     'strongs_number' => $hasLemma ? $word->lemma->strongs_number : null,
                     'occurrence_count' => $countQuery->count(),
-                    'match_type' => $hasLemma
-                        ? 'confirmed_lemma'
-                        : ($word->lemma_id === null ? 'unresolved_form' : 'exact_written_form'),
+                    'match_type' => $reader->matchType($word),
                 ];
             })->values()->take(100);
 

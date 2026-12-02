@@ -44,10 +44,12 @@ class WordEnrichmentService
                 $enrichment = $word->enrichment ?? [];
 
                 if (! filled($word->transliteration) || ! $this->isManual($word, 'transliteration')) {
-                    $word->transliteration = $this->transliterator->transliterate($word->hebrew);
+                    // The existing gloss tells a configured name from a homograph.
+                    $word->transliteration = $this->transliterator->transliterate($word->hebrew, $word->english_gloss);
+                    $override = $this->transliterator->usesOverride($word->hebrew, $word->english_gloss);
                     $enrichment['transliteration'] = [
-                        'status' => $this->hasTransliterationOverride($word) ? 'confirmed' : 'proposed',
-                        'source' => $this->hasTransliterationOverride($word) ? 'config-override' : 'deterministic-surface-form-v2',
+                        'status' => $override ? 'confirmed' : 'proposed',
+                        'source' => $override ? 'config-override' : 'deterministic-surface-form-v2',
                     ];
                 }
 
@@ -753,18 +755,10 @@ class WordEnrichmentService
     {
         $source = data_get($word->enrichment, "{$field}.source");
 
-        return in_array($source, ['manual', 'editorial'], true)
+        // Contextual and propagated glosses (scripture:gloss-import and
+        // scripture:gloss-propagate) are kept like editorial ones.
+        return in_array($source, [...GlossProvenance::PROTECTED_SOURCES, GlossProvenance::PROPAGATED], true)
             || ($source === null && filled($field === 'gloss' ? $word->english_gloss : $word->transliteration));
-    }
-
-    private function hasTransliterationOverride(HebrewWord $word): bool
-    {
-        if (config("hebrew.transliteration_overrides.{$word->normalized}") !== null) {
-            return true;
-        }
-
-        return collect(array_keys((array) config('hebrew.local_lemmas', [])))
-            ->contains(fn (string $key): bool => str_ends_with($word->normalized, $key));
     }
 
     private function isVerifiedProperNameGloss(HebrewWord $word, string $gloss): bool
