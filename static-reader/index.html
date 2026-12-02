@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="reader-theme">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,6 +9,13 @@
             content="Study the Covenant of Christ in Hebrew word by word: Hebrew text, transliteration, English glosses, and a concordance."
         />
         <meta name="theme-color" content="#14284b" />
+        <meta name="color-scheme" content="light dark" />
+        <script>
+            // Follow the system light/dark setting before first paint.
+            if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+            }
+        </script>
         <link rel="icon" href="../public/favicon.ico" sizes="any" />
         <link
             rel="icon"
@@ -51,7 +58,7 @@
         />
         <script type="module" src="../resources/js/static/main.ts"></script>
     </head>
-    <body class="font-sans antialiased">
+    <body class="bg-paper font-sans antialiased">
         <div id="app"></div>
     </body>
 </html>

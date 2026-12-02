@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import HebrewWord from '@/components/HebrewWord.vue';
 import PublicShell from '@/components/PublicShell.vue';
+import logoDark from '../../images/logo-dark.png';
 import logo from '../../images/logo.png';
 
 const props = defineProps<{
@@ -86,7 +87,15 @@ const conventions = [
                     alt="Hebrew-English Covenant of Christ Interlinear"
                     width="720"
                     height="673"
-                    class="mx-auto w-64 md:w-full"
+                    class="mx-auto w-64 md:w-full dark:hidden"
+                />
+                <img
+                    :src="logoDark"
+                    alt="Hebrew-English Covenant of Christ Interlinear"
+                    width="720"
+                    height="673"
+                    loading="lazy"
+                    class="mx-auto hidden w-64 md:w-full dark:block"
                 />
                 <div class="text-center md:text-left">
                     <p
@@ -95,7 +104,7 @@ const conventions = [
                         Hebrew · Transliteration · Glosses · Concordance
                     </p>
                     <h1
-                        class="mt-3 font-serif text-4xl leading-tight text-[#14284b] sm:text-5xl"
+                        class="mt-3 font-serif text-4xl leading-tight text-navy sm:text-5xl"
                     >
                         Study the Hebrew text word by word
                     </h1>
@@ -111,7 +120,7 @@ const conventions = [
                     >
                         <Link
                             :href="firstChapter"
-                            class="rounded bg-[#14284b] px-5 py-2.5 font-medium text-white hover:bg-[#0d1c36]"
+                            class="rounded bg-navy px-5 py-2.5 font-medium text-white hover:bg-navy-deep"
                             >Start reading</Link
                         >
                         <Link
@@ -124,14 +133,14 @@ const conventions = [
             </section>
 
             <section class="border-b border-stone-300 py-12">
-                <h2 class="font-serif text-3xl text-[#14284b]">
+                <h2 class="font-serif text-3xl text-navy">
                     How the reader works
                 </h2>
                 <div
                     class="mt-8 grid gap-10 lg:grid-cols-[260px_1fr] lg:gap-14"
                 >
                     <figure
-                        class="self-start rounded border border-stone-300 bg-[#fbf9f3] p-6 text-center"
+                        class="self-start rounded border border-stone-300 bg-paper-raised p-6 text-center"
                     >
                         <div
                             class="pointer-events-none flex justify-center text-[1.6rem]"
@@ -188,7 +197,7 @@ const conventions = [
             </section>
 
             <section class="border-b border-stone-300 py-12">
-                <h2 class="font-serif text-3xl text-[#14284b]">
+                <h2 class="font-serif text-3xl text-navy">
                     Reading the glosses
                 </h2>
                 <p class="mt-3 max-w-3xl leading-relaxed text-stone-700">
@@ -216,7 +225,7 @@ const conventions = [
             </section>
 
             <section class="py-12">
-                <h2 class="font-serif text-3xl text-[#14284b]">The books</h2>
+                <h2 class="font-serif text-3xl text-navy">The books</h2>
                 <p class="mt-3 max-w-3xl leading-relaxed text-stone-700">
                     Chapters follow the Hebrew edition, so a chapter here can
                     span several chapters of the English verse numbering. The
@@ -226,7 +235,7 @@ const conventions = [
                     <article
                         v-for="book in books"
                         :key="book.slug"
-                        class="rounded border border-stone-300 bg-[#fbf9f3] p-5"
+                        class="rounded border border-stone-300 bg-paper-raised p-5"
                     >
                         <div class="flex items-baseline justify-between gap-3">
                             <h3 class="font-serif text-xl text-stone-900">

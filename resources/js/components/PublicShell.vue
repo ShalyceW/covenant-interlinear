@@ -1,27 +1,36 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { isStaticReader } from '@/lib/reader';
+import markDark from '../../images/logo-mark-dark.png';
 import mark from '../../images/logo-mark.png';
 </script>
 
 <template>
-    <div class="min-h-screen bg-[#f8f5ed] text-stone-900">
+    <div class="reader-theme min-h-screen bg-paper text-stone-900">
         <header
-            class="border-b border-stone-300/80 bg-[#fbf9f3]/95 print:hidden"
+            class="border-b border-stone-300/80 bg-paper-raised/95 print:hidden"
         >
             <div
                 class="mx-auto flex max-w-[1480px] items-center justify-between px-4 py-3 sm:px-7"
             >
                 <Link
                     href="/"
-                    class="flex items-center gap-3 font-serif text-lg leading-tight tracking-wide text-[#14284b]"
+                    class="flex items-center gap-3 font-serif text-lg leading-tight tracking-wide text-navy"
                 >
                     <img
                         :src="mark"
                         alt=""
                         width="56"
                         height="40"
-                        class="h-10 w-auto shrink-0"
+                        class="h-10 w-auto shrink-0 dark:hidden"
+                    />
+                    <img
+                        :src="markDark"
+                        alt=""
+                        width="56"
+                        height="40"
+                        loading="lazy"
+                        class="hidden h-10 w-auto shrink-0 dark:block"
                     />
                     <span class="hidden sm:inline"
                         >Covenant of Christ Interlinear</span

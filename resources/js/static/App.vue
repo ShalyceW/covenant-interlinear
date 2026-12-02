@@ -17,7 +17,7 @@ import { navigating, page } from './navigation';
     />
     <div
         v-else
-        class="flex min-h-screen items-center justify-center bg-[#f8f5ed] font-serif text-stone-500"
+        class="reader-theme flex min-h-screen items-center justify-center bg-paper font-serif text-stone-500"
     >
         Loading the interlinear…
     </div>

@@ -50,7 +50,7 @@ function go(bookSlug: string, chapter = 1) {
     <Head :title="`${book.name} ${chapter.number}`" />
     <PublicShell>
         <div
-            class="sticky top-0 z-20 border-b border-stone-300 bg-[#f8f5ed]/95 px-4 py-2 shadow-sm backdrop-blur print:hidden"
+            class="sticky top-0 z-20 border-b border-stone-300 bg-paper/95 px-4 py-2 shadow-sm backdrop-blur print:hidden"
         >
             <div
                 class="mx-auto flex max-w-[1480px] flex-wrap items-center gap-2 text-sm"
@@ -195,20 +195,20 @@ function go(bookSlug: string, chapter = 1) {
     gap: 0.35rem;
     border-radius: 0.25rem;
     padding: 0.35rem 0.45rem;
-    color: #57534e;
+    color: var(--color-stone-600, #57534e);
     cursor: pointer;
 }
 .control:hover {
-    background: #eee9de;
+    background: var(--color-paper-shade, #eee9de);
 }
 .tool-button {
-    border: 1px solid #d6d3d1;
+    border: 1px solid var(--color-stone-300, #d6d3d1);
     border-radius: 0.25rem;
-    background: white;
+    background: var(--color-white, #fff);
     padding: 0.35rem 0.65rem;
-    color: #44403c;
+    color: var(--color-stone-700, #44403c);
 }
 .tool-button:hover {
-    background: #f5f5f4;
+    background: var(--color-stone-100, #f5f5f4);
 }
 </style>

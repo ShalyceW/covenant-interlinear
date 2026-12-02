@@ -134,6 +134,59 @@
     --sidebar-ring: oklch(0.439 0 0);
 }
 
+/* Public reader palette (home, reader, concordance, word study). */
+@theme {
+    --color-paper: #f8f5ed;
+    --color-paper-raised: #fbf9f3;
+    --color-paper-shade: #eee9de;
+    --color-navy: #14284b;
+    --color-navy-deep: #0d1c36;
+}
+
+/* Dark mode for the public reader, which follows the system setting.
+   The reader pages are written with light stone/amber/red steps; inside
+   .reader-theme those steps are remapped so each class keeps its role:
+   stone-900 is still "ink", stone-300 is still "rule", bg-white is still
+   "a field one step above the page", amber-800 is still "accent".
+   Write reader markup for light mode and it reads correctly in dark too. */
+.dark .reader-theme {
+    color-scheme: dark;
+
+    --color-paper: #16140f;
+    --color-paper-raised: #1d1a15;
+    --color-paper-shade: #2a261f;
+    --color-navy: #bccbe8;
+    --color-navy-deep: #d6e0f2;
+    --color-white: #24211b;
+
+    --color-stone-50: #1f1c17;
+    --color-stone-100: #26221c;
+    --color-stone-200: #2e2a23;
+    --color-stone-300: #3d382f;
+    --color-stone-400: #6f675b;
+    --color-stone-500: #988f7f;
+    --color-stone-600: #b0a897;
+    --color-stone-700: #c9c1b0;
+    --color-stone-800: #ddd6c6;
+    --color-stone-900: #ece6d8;
+    --color-stone-950: #f6f1e6;
+
+    --color-amber-50: #2a2112;
+    --color-amber-100: #33281a;
+    --color-amber-200: #4a3a1f;
+    --color-amber-300: #6b5326;
+    --color-amber-600: #b08a3e;
+    --color-amber-700: #c99a45;
+    --color-amber-800: #deb062;
+    --color-amber-900: #ecc985;
+
+    --color-red-50: #2c1715;
+    --color-red-200: #5a2a25;
+    --color-red-300: #7a3a33;
+    --color-red-700: #f19a8e;
+    --color-red-800: #e88a7e;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;

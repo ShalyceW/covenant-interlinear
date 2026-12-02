@@ -117,15 +117,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             aria-modal="true"
         >
             <button
-                class="absolute inset-0 bg-stone-950/25"
+                class="absolute inset-0 bg-stone-950/25 dark:bg-black/60"
                 aria-label="Close word study"
                 @click="$emit('close')"
             />
             <aside
-                class="relative h-full w-full overflow-y-auto bg-[#fbf9f3] shadow-2xl sm:max-w-xl"
+                class="relative h-full w-full overflow-y-auto bg-paper-raised shadow-2xl sm:max-w-xl"
             >
                 <div
-                    class="sticky top-0 z-10 flex items-center justify-between border-b border-stone-300 bg-[#fbf9f3]/95 px-5 py-4"
+                    class="sticky top-0 z-10 flex items-center justify-between border-b border-stone-300 bg-paper-raised/95 px-5 py-4"
                 >
                     <p
                         class="text-xs font-semibold tracking-[0.18em] text-stone-500 uppercase"
