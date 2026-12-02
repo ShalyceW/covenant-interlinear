@@ -1,7 +1,7 @@
 # Work-in-progress notes
 
 Handoff notes for continuing three unfinished pieces of work in a later session.
-Last updated: 2026-12-01. Branch: `static-reader` (not yet merged into `main`).
+Last updated: 2026-12-02. Branch: `main` (`static-reader` was merged via PR #1).
 
 ---
 
@@ -215,11 +215,9 @@ Remaining steps, in order:
 3. ~~Export and commit the static data~~ Done 2026-12-02: exported from the finished glosses
    (data version f32b30e31c4abc1e, 120,787 words, 82 MB) and committed `static-reader/public/data`.
    `npm run build:static` succeeds. A browser spot-check with `npm run preview:static` is still worth doing.
-4. **Ask the user first:** switch GitHub Pages to "GitHub Actions" (repo Settings → Pages,
-   currently legacy branch mode). It can also be done with
-   `gh api -X PUT repos/ShalyceW/covenant-interlinear/pages -f build_type=workflow`.
-5. **Ask the user first:** open a PR or merge `static-reader` into `main`. The deploy runs
-   on pushes to `main`.
+4. ~~Switch GitHub Pages to "GitHub Actions"~~ Done 2026-12-02 (`build_type: workflow`).
+5. ~~Merge `static-reader` into `main`~~ Done 2026-12-02 via PR #1. The deploy succeeded and
+   https://shalycew.github.io/covenant-interlinear/ serves data version `f32b30e31c4abc1e`.
 
 To refresh later: `php artisan reader:export-static`, commit `static-reader/public/data`,
 and push to `main`.

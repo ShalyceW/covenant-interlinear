@@ -35,7 +35,7 @@ defineEmits<{ selectWord: [wordId: number] }>();
             <div
                 dir="rtl"
                 lang="he"
-                class="flex flex-wrap items-start justify-start gap-x-1 gap-y-3 text-[var(--reader-scale)]"
+                class="flex flex-wrap items-start justify-start gap-x-1 gap-y-3 text-[length:var(--reader-scale)]"
             >
                 <HebrewWord
                     v-for="word in passage.words"
