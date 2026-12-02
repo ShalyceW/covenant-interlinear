@@ -19,7 +19,9 @@ export default defineConfig({
     envDir: path('./static-reader'),
     define: {
         'import.meta.env.VITE_STATIC_READER': JSON.stringify('true'),
-        'import.meta.env.VITE_APP_NAME': JSON.stringify('Covenant Interlinear'),
+        'import.meta.env.VITE_APP_NAME': JSON.stringify(
+            'Covenant of Christ Interlinear',
+        ),
     },
     resolve: {
         alias: [

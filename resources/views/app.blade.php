@@ -31,8 +31,23 @@
         </style>
 
         <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <meta name="theme-color" content="#14284b">
+
+        @php($siteDescription = 'Study the Covenant of Christ in Hebrew word by word: Hebrew text, transliteration, English glosses, and a concordance.')
+        <meta name="description" content="{{ $siteDescription }}">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="{{ config('app.name') }}">
+        <meta property="og:title" content="Hebrew-English Covenant of Christ Interlinear">
+        <meta property="og:description" content="{{ $siteDescription }}">
+        <meta property="og:url" content="{{ url()->current() }}">
+        <meta property="og:image" content="{{ url('/og-image.jpg') }}">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="Hebrew-English Covenant of Christ Interlinear: an open book with Hebrew letters beneath a rising sun">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:image" content="{{ url('/og-image.jpg') }}">
 
         @fonts
 

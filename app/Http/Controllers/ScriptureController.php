@@ -16,13 +16,32 @@ class ScriptureController extends Controller
 {
     public function __construct(private readonly ReaderPresenter $reader) {}
 
-    public function home(): Response|RedirectResponse
+    public function home(): Response
     {
-        $chapter = Chapter::query()->published()->with('book')->orderBy('book_id')->orderBy('number')->first();
+        return Inertia::render('Home', [
+            'books' => Book::query()->whereHas('publishedChapters')
+                ->with(['publishedChapters:id,book_id,number'])
+                ->orderBy('position')->get(['id', 'slug', 'name', 'hebrew_name'])
+                ->map(fn (Book $book): array => [
+                    'slug' => $book->slug,
+                    'name' => $book->name,
+                    'hebrew_name' => $book->hebrew_name,
+                    'chapters' => $book->publishedChapters->pluck('number')->values()->all(),
+                ])->values()->all(),
+        ]);
+    }
+
+    /** Start reading: the first published chapter, in book order. */
+    public function read(): RedirectResponse
+    {
+        $chapter = Chapter::query()->published()
+            ->join('books', 'books.id', '=', 'chapters.book_id')
+            ->orderBy('books.position')->orderBy('chapters.number')
+            ->select('chapters.*')->with('book')->first();
 
         return $chapter
             ? to_route('scripture.show', [$chapter->book->slug, $chapter->number])
-            : Inertia::render('Welcome');
+            : to_route('home');
     }
 
     public function show(Book $book, int $chapter): Response

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { isStaticReader } from '@/lib/reader';
+import mark from '../../images/logo-mark.png';
 </script>
 
 <template>
@@ -11,11 +12,31 @@ import { isStaticReader } from '@/lib/reader';
             <div
                 class="mx-auto flex max-w-[1480px] items-center justify-between px-4 py-3 sm:px-7"
             >
-                <Link href="/" class="font-serif text-lg tracking-wide"
-                    >Covenant Interlinear</Link
+                <Link
+                    href="/"
+                    class="flex items-center gap-3 font-serif text-lg leading-tight tracking-wide text-[#14284b]"
                 >
-                <nav class="flex items-center gap-5 text-sm text-stone-600">
-                    <Link href="/" class="hover:text-stone-950">Reader</Link>
+                    <img
+                        :src="mark"
+                        alt=""
+                        width="56"
+                        height="40"
+                        class="h-10 w-auto shrink-0"
+                    />
+                    <span class="hidden sm:inline"
+                        >Covenant of Christ Interlinear</span
+                    >
+                    <span class="sr-only sm:hidden"
+                        >Covenant of Christ Interlinear</span
+                    >
+                </Link>
+                <nav
+                    class="flex items-center gap-3 text-sm text-stone-600 sm:gap-5"
+                >
+                    <Link href="/" class="hover:text-stone-950">Home</Link>
+                    <Link href="/read" class="hover:text-stone-950"
+                        >Reader</Link
+                    >
                     <Link href="/concordance" class="hover:text-stone-950"
                         >Concordance</Link
                     >

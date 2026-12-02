@@ -7,6 +7,7 @@ use App\Http\Controllers\WordReviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ScriptureController::class, 'home'])->name('home');
+Route::get('/read', [ScriptureController::class, 'read'])->name('scripture.read');
 Route::get('/library/{book:slug}/{chapter}', [ScriptureController::class, 'show'])->name('scripture.show');
 Route::get('/library/{book:slug}/{chapter}/print', [PrintController::class, 'show'])->name('scripture.print');
 Route::get('/word-study/{word}', [ScriptureController::class, 'wordStudy'])->name('word-study.show');

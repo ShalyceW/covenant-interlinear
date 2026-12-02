@@ -24,7 +24,7 @@ if (!existsSync(manifestPath)) {
 }
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-const routes = ['concordance'];
+const routes = ['concordance', 'read'];
 for (const book of manifest.books) {
     for (const chapter of book.chapters) {
         routes.push(

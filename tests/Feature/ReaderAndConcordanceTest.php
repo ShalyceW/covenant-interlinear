@@ -194,3 +194,23 @@ test('word study keeps Covenant and Biblical occurrence counts separate', functi
         ->assertJsonPath('biblical_references.0.chapter', null)
         ->assertJsonPath('occurrences.0.book_slug', '1nefi');
 });
+
+test('the home page lists published books and chapters', function () {
+    scriptureChapter();
+    Book::create(['slug' => 'draft', 'name' => 'Draft', 'position' => 2])->chapters()->create([
+        'number' => 1, 'source_url' => 'https://brithamashiach.org/books/draft/chapters/1', 'imported_at' => now(),
+    ]);
+
+    $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Home')
+        ->has('books', 1)
+        ->where('books.0.slug', '1nefi')
+        ->where('books.0.hebrew_name', 'נְפִי א')
+        ->where('books.0.chapters', [1]));
+});
+
+test('reader link opens the first published chapter', function () {
+    scriptureChapter();
+
+    $this->get('/read')->assertRedirect('/library/1nefi/1');
+});
