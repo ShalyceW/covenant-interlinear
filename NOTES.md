@@ -29,14 +29,14 @@ While fixing these, many **confirmed links to the wrong entry** turned up; see P
 
 Separately, 23,769 words are linked with status `proposed`. The word study panel shows their
 entries, but the concordance groups them by written form ("exact written form") rather than
-by entry, because it groups by entry only for `confirmed` links. That is out of scope here,
-but worth a later pass.
+by entry, because it groups by entry only for `confirmed` links. Phase 6d reviewed all of them, so every
+link is now `confirmed` and the concordance groups every word by entry.
 
 ### Plan (do the phases in order; tick them off here as you go)
 
 - [x] **Phase 1: preposition + pronoun forms.** Done 2026-12-02 (see the log).
 - [x] **Phase 2: replace the 117 placeholder entries.** Done 2026-12-02 (see the log).
-- [ ] **Phase 3: names.** Phase 3a is done; 3b and 3c remain.
+- [x] **Phase 3: names.** Done 2026-12-02.
     - [x] **3a: names found only in the Book of Mormon, plus unlinked Bible names in Bible passages.** Done
           2026-12-02 with `scripts/lemma-names.py` (re-run it after any new glossing; it skips what is done).
     - [x] **3b: shared names.** Done 2026-12-02. Every occurrence was decided in context (see Decisions).
@@ -100,7 +100,7 @@ but worth a later pass.
       "insufficient-contextual-evidence". To publish again: `php artisan reader:export-static`,
       `npm run build:static`, `composer ci:check`, commit `static-reader/public/data`, push to `main` (GitHub Actions
       deploys).
-- [ ] **Phase 6: audit wrong confirmed links** (found during phases 1–3; not part of the original question).
+- [x] **Phase 6: audit wrong confirmed links** (found during phases 1–3; not part of the original question). Done 2026-12-02.
     - [x] **Words linked to a person or place while their gloss is an ordinary word** (2,523 words), done
           2026-12-02: בְּנֵי־לָמָן "the-sons-of-Laman" (was "Bani"), מֶלֶךְ "king" (was "Melech"), דִּבְרֵי (was "Dibri"),
           אָחִי (was "Ahi"), חַיִל (was "Helech"), חֹדֶשׁ (was "Hodesh"), אָדָם "man" (H121 → H120), and others. Real Bible
@@ -181,7 +181,8 @@ but worth a later pass.
 - Standalone אֵת (the direct-object marker) is glossed "—", as it has no English equivalent (the user
   rejected "object-marker", 2026-12-02); `config/hebrew.php` uses "—" for H853 too.
 - Brithamashiach uses מִשְׁטָר (Biblical "rule, authority", H4896) for "liberty"; its 35 glosses are split
-  between "liberty" and "order". Ask the user which to use before changing them.
+  between "liberty" and "order". The user chose the gloss that fits the context (2026-12-02): "liberty" where
+  the verse means liberty; Alma 51:5 keeps "the-government-of".
 - A gloss that needs a human check gets a note under `enrichment.gloss.check`; the admin word list has a
   "Gloss flagged for checking" filter, and confirming the gloss in the reader clears the note.
 
@@ -255,7 +256,12 @@ but worth a later pass.
   `unresolved` (אָבִי, 1 Nephi 2:1-2, already on H1) were confirmed. All 120,787 words are linked and confirmed;
   50,244 by this review. Glosses changed since the after-audit backup: 52 (for example עַל־עַבְדְּךָ "servant" →
   "upon-your-servant", צַעַד "their-march" → "march"). Hebrew, transliterations and passage text unchanged.
-  Backup: `storage/app/private/backups/database-2026-12-02-after-phase6d.sqlite`. Not yet re-exported or pushed.
+  Backup: `storage/app/private/backups/database-2026-12-02-after-phase6d.sqlite`. Published in commit 86aca60.
+- 2026-12-02: Phase 6d published (commit 86aca60).
+- 2026-12-02: The one flagged gloss, כְּנֹחַ in Alma 15:15 (word 54530), was checked. "as-the-power-of" (H3581b) stays:
+  חָשַׁב X כְּ־Y "reckon X as Y" with כְּכֹחַ matches the English ("attributed Alma and Amulek's power to the
+  devil"), while נֹחַ "rest" or Noah does not fit. The `gloss.check` flag was removed and the reasoning kept in
+  `gloss.note`. No glosses are flagged now.
 - Status after these: see "Checking where things stand".
 
 Query for Phase 6, entries whose definition is a person or place but whose words are not names:
