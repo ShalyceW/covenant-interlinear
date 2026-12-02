@@ -2,6 +2,8 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { fetchWordStudy, wordStudyLoaderKey } from '@/lib/wordStudy';
+import StrongsConcordanceSheet from '@/components/StrongsConcordanceSheet.vue';
+import StrongsText from '@/components/StrongsText.vue';
 
 const props = defineProps<{ wordId: number | null }>();
 const emit = defineEmits<{ close: [] }>();
@@ -19,6 +21,21 @@ const savingLemma = ref(false);
 const tab = ref<'occurrences' | 'lexicon' | 'morphology' | 'sources'>(
     'occurrences',
 );
+
+// The Strong's reference open in the concordance sheet, and what it belongs to.
+const strongsCode = ref<string | null>(null);
+const strongsLabel = ref('');
+// Escape closes the concordance sheet first; remembering that key press keeps it
+// from also closing the word study, whichever listener runs first.
+let sheetEscape: KeyboardEvent | null = null;
+function rememberSheetEscape(event: KeyboardEvent) {
+    sheetEscape = event;
+}
+
+function openStrongs(code: string, label = '') {
+    strongsCode.value = code;
+    strongsLabel.value = label;
+}
 
 // Prefix entries (ב, כ, ל) are stored as "/ל" in the lexicon.
 const headword = computed(() =>
@@ -97,6 +114,7 @@ function approveGloss() {
 watch(
     () => props.wordId,
     async (id) => {
+        strongsCode.value = null;
         if (!id) {
             study.value = null;
             return;
@@ -109,7 +127,9 @@ watch(
 );
 
 function onKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && props.wordId) emit('close');
+    if (event.key !== 'Escape') return;
+    if (event === sheetEscape || strongsCode.value) return;
+    if (props.wordId) emit('close');
 }
 onMounted(() => window.addEventListener('keydown', onKeydown));
 onUnmounted(() => window.removeEventListener('keydown', onKeydown));
@@ -276,7 +296,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                             v-if="study.lemma?.strongs_number"
                             class="mt-2 text-sm font-semibold text-amber-800"
                         >
-                            {{ study.lemma.strongs_number }}
+                            <StrongsText
+                                :text="study.lemma.strongs_number"
+                                @open="openStrongs($event, headword)"
+                            />
                         </p>
                         <p
                             v-if="study.word.morphology?.description"
@@ -500,21 +523,33 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         </p>
                         <p v-if="study.lemma?.strongs_number">
                             <strong>Extended Strong’s:</strong>
-                            {{ study.lemma.strongs_number }}
+                            <StrongsText
+                                :text="study.lemma.strongs_number"
+                                @open="openStrongs($event, headword)"
+                            />
                         </p>
                         <p v-if="study.lemma?.base_strongs_number">
                             <strong>Base Strong’s:</strong>
-                            {{ study.lemma.base_strongs_number }}
+                            <StrongsText
+                                :text="study.lemma.base_strongs_number"
+                                @open="openStrongs($event, headword)"
+                            />
                         </p>
                         <p v-if="study.lemma?.source_lexical_id">
                             <strong>Source lexical ID:</strong>
-                            {{ study.lemma.source_lexical_id }}
+                            <StrongsText
+                                :text="study.lemma.source_lexical_id"
+                                @open="openStrongs($event, headword)"
+                            />
                         </p>
                         <p class="whitespace-pre-line">
-                            {{
-                                study.lemma?.definition ||
-                                'No verified dictionary definition has been assigned.'
-                            }}
+                            <StrongsText
+                                :text="
+                                    study.lemma?.definition ||
+                                    'No verified dictionary definition has been assigned.'
+                                "
+                                @open="openStrongs($event)"
+                            />
                         </p>
                         <p v-if="study.lemma?.root">
                             <strong>Root:</strong> {{ study.lemma.root }}
@@ -531,7 +566,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                                     <span
                                         v-if="sense.source_lexical_id"
                                         class="text-stone-500"
-                                        >({{ sense.source_lexical_id }})</span
+                                        >(<StrongsText
+                                            :text="sense.source_lexical_id"
+                                            @open="
+                                                openStrongs(
+                                                    $event,
+                                                    sense.gloss ||
+                                                        sense.definition,
+                                                )
+                                            "
+                                        />)</span
                                     >
                                 </li>
                             </ul>
@@ -595,6 +639,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     </div>
                 </div>
             </aside>
+            <StrongsConcordanceSheet
+                :code="strongsCode"
+                :label="strongsLabel"
+                @close="strongsCode = null"
+                @escape="rememberSheetEscape"
+            />
         </div>
     </Transition>
 </template>
