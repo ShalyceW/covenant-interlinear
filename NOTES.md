@@ -29,6 +29,7 @@ php artisan scripture:enrich alma 13
 ```
 
 Notes:
+
 - The main run (2 Nephi through the Dedication) finished on 2026-11-30. Alma 7–9 failed
   once on "database is locked" and were re-run.
 - 1 Nephi had only chapter 1 enriched; chapters 2–7 were enriched afterwards. As of
@@ -51,21 +52,21 @@ Gloss a book only after enrichment has finished for it (section 1).
 
 ### Progress
 
-| Book | Chapters (reader numbering) | Status |
-|---|---|---|
-| 2 Nephi (`2nefi`) | 1–15 | Done and accepted |
-| Jacob (`yaakov`) | 1–5 | Done and accepted |
-| Enos, Jarom, Omni, Words of Mormon | 1 each | Done and accepted |
-| Mosiah (`moshiyah`) | 1–13 | Done and accepted |
-| Alma (`alma`) | 1–30 | Done and accepted |
-| Helaman (`cheleman`) | 1–5 | Done and accepted |
-| 3 Nephi (`3nefi`) | 1–14 | Done and accepted |
-| 4 Nephi (`4nefi`) | 1 | Done and accepted |
-| Mormon (`mraman`) | 1–4 | Done and accepted |
-| Ether (`eter`) | 1–6 | Done and accepted |
-| Moroni (`mroni`) | 1–10 | Done and accepted |
-| Dedication (`title`) | 1 | Done and accepted |
-| 1 Nephi (`1nefi`) | 1–7 | Done and accepted (2026-12-02) |
+| Book                               | Chapters (reader numbering) | Status                         |
+| ---------------------------------- | --------------------------- | ------------------------------ |
+| 2 Nephi (`2nefi`)                  | 1–15                        | Done and accepted              |
+| Jacob (`yaakov`)                   | 1–5                         | Done and accepted              |
+| Enos, Jarom, Omni, Words of Mormon | 1 each                      | Done and accepted              |
+| Mosiah (`moshiyah`)                | 1–13                        | Done and accepted              |
+| Alma (`alma`)                      | 1–30                        | Done and accepted              |
+| Helaman (`cheleman`)               | 1–5                         | Done and accepted              |
+| 3 Nephi (`3nefi`)                  | 1–14                        | Done and accepted              |
+| 4 Nephi (`4nefi`)                  | 1                           | Done and accepted              |
+| Mormon (`mraman`)                  | 1–4                         | Done and accepted              |
+| Ether (`eter`)                     | 1–6                         | Done and accepted              |
+| Moroni (`mroni`)                   | 1–10                        | Done and accepted              |
+| Dedication (`title`)               | 1                           | Done and accepted              |
+| 1 Nephi (`1nefi`)                  | 1–7                         | Done and accepted (2026-12-02) |
 
 **The glossing pass is complete (2026-12-02):** no empty glosses remain in any book. Check with:
 `select b.slug, sum(w.english_gloss is null or w.english_gloss='') from hebrew_words w join passages p on p.id=w.passage_id join chapters c on c.id=p.chapter_id join books b on b.id=c.book_id group by b.slug;`
@@ -95,6 +96,7 @@ So far the misfits were idioms (לְמַלֵּא יַד "ordain", שֵׁשׁ "fi
 that suits one verse but not another (רָעָה, מִלְחָמָה, וַיְהִי).
 
 Glosses settled in 3 Nephi–Mormon, reused by `--suggest`:
+
 - רוּחַ הַקֹּדֶשׁ: `the-Spirit-of` `the-holiness`.
 - חַי־אָנִי: `as-I-live`.
 - הָאָב: `the-Father`; אָבִי when it refers to God: `my-Father`.
@@ -112,11 +114,11 @@ example, reader chapter `2nefi 9` covers 2 Nephi 16:1–22:6.
 
 ### Commands (in the repo, uncommitted)
 
-| Command | Purpose |
-|---|---|
-| `php artisan scripture:gloss-export <book> <chapter>` | Prints the chapter. `hebrew=gloss` is protected; `<id>hebrew=gloss` is a rule/propagated gloss you may correct; `[id]hebrew` is empty and must be glossed. |
+| Command                                                                        | Purpose                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `php artisan scripture:gloss-export <book> <chapter>`                          | Prints the chapter. `hebrew=gloss` is protected; `<id>hebrew=gloss` is a rule/propagated gloss you may correct; `[id]hebrew` is empty and must be glossed.                                                                                                                                                      |
 | `php artisan scripture:gloss-import <file> [--accept=book:chapter] [--revise]` | Applies `word_id<TAB>gloss` lines as `proposed` glosses with source `claude-contextual`. Fills empty and rule-generated glosses only. `--accept` marks the rest of that chapter as reviewed. `--revise` lets you correct earlier `claude-contextual` glosses. It never touches `manual` or `editorial` glosses. |
-| `php artisan scripture:gloss-propagate` | Copies a written form's dominant reviewed gloss to its empty or rule-generated occurrences in every book, when it comes from at least 3 different passages and at least 85% of that form's reviewed passages. Withdraws earlier reuse when no gloss dominates (restoring the prior gloss). |
+| `php artisan scripture:gloss-propagate`                                        | Copies a written form's dominant reviewed gloss to its empty or rule-generated occurrences in every book, when it comes from at least 3 different passages and at least 85% of that form's reviewed passages. Withdraws earlier reuse when no gloss dominates (restoring the prior gloss).                      |
 
 The rules for which glosses may be replaced are in `app/Services/GlossProvenance.php`.
 Enrichment re-runs keep `claude-contextual` and `claude-propagated` glosses.
@@ -129,20 +131,21 @@ Enrichment re-runs keep `claude-contextual` and `claude-propagated` glosses.
    disagrees with it (usually a rule error). Suggestions are only reuse, not context:
    check each one against the passage and the brithamashiach.org English line.
 2. Write `$SCRATCH/ob.txt`, one `word_id gloss` line per item (space-separated):
-   - every `[id]` word with no suggestion or a wrong one;
-   - every `<id>` word whose gloss is wrong in context; `word_id ~` takes its suggestion.
+    - every `[id]` word with no suggestion or a wrong one;
+    - every `<id>` word whose gloss is wrong in context; `word_id ~` takes its suggestion.
 
-   Leave correct `<id>` glosses out; `--accept` approves them. Check every `<id>` line
-   before accepting: `--accept` protects whatever is there, including rule errors such as
-   אִם־=`mother`, פֶּן־=`corner`, לוֹ=`ask`, אֶת־הַדָּבָר=`counsellor`, `apartness`.
+    Leave correct `<id>` glosses out; `--accept` approves them. Check every `<id>` line
+    before accepting: `--accept` protects whatever is there, including rule errors such as
+    אִם־=`mother`, פֶּן־=`corner`, לוֹ=`ask`, אֶת־הַדָּבָר=`counsellor`, `apartness`.
+
 3. Merge (your lines win over suggestions) and check coverage:
-   ```bash
-   python3 -I scripts/gloss-merge.py $SCRATCH/gb.txt $SCRATCH/ob.txt > $SCRATCH/wb.tsv
-   ```
-   It prints `MISSING:` for any `[id]` still without a gloss, and stops on `id ~` for a
-   word that has no suggestion. An `<id>` word shows no `~` when its gloss already matches
-   the suggestion, so remove such `id ~` lines from the overrides before merging; that gloss
-   then stays as it is and `--accept` approves it.
+    ```bash
+    python3 -I scripts/gloss-merge.py $SCRATCH/gb.txt $SCRATCH/ob.txt > $SCRATCH/wb.tsv
+    ```
+    It prints `MISSING:` for any `[id]` still without a gloss, and stops on `id ~` for a
+    word that has no suggestion. An `<id>` word shows no `~` when its gloss already matches
+    the suggestion, so remove such `id ~` lines from the overrides before merging; that gloss
+    then stays as it is and `--accept` approves it.
 4. One import and one propagation for the whole batch:
    `php artisan scripture:gloss-import $SCRATCH/wb.tsv --accept=<book>:1 --accept=<book>:2 ... --revise`,
    then `php artisan scripture:gloss-propagate`.
@@ -161,10 +164,10 @@ Enrichment re-runs keep `claude-contextual` and `claude-propagated` glosses.
   Imperatives end in `!` (`go!`, `remember!`).
 - Numbers 11–19 are two words: שְׁתֵּים עֶשְׂרֵה is `two` `ten`.
 - וַיְהִי follows its context; it does not need one gloss book-wide:
-  - before a time clause (`when…`, `after…`, `in-the-year…`, `as…`): `and-it-came-to-pass`;
-  - when something comes into being (war, peace, a man, a cry): `and-there-was`;
-  - with a person as subject: `and-he-was` or `and-he-became`;
-  - with a description: `and-it-was`.
+    - before a time clause (`when…`, `after…`, `in-the-year…`, `as…`): `and-it-came-to-pass`;
+    - when something comes into being (war, peace, a man, a cry): `and-there-was`;
+    - with a person as subject: `and-he-was` or `and-he-became`;
+    - with a description: `and-it-was`.
 - Proper names are capitalized and spelled as in the brithamashiach.org English line
   (`Helaman`, `Zerahemnah`, `Isabel`, not a literal reading such as `seed` or `Jezebel`):
   `Nephi`, `Lehi`, `Laman`, `Zion`. Rule glosses often mangle names (חֶלָּמָן=`Laman`,
