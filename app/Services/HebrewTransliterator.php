@@ -25,26 +25,38 @@ class HebrewTransliterator
 
     public function __construct(private readonly HebrewTokenizer $tokenizer) {}
 
-    public function transliterate(string $hebrew): string
+    /**
+     * Transliterate a surface form. When the word's English gloss is known it
+     * is used to tell a name from a homograph (לָבָן Laban / white, לְחִי Lehi /
+     * cheek): a configured name is only used if its English name is in the gloss.
+     */
+    public function transliterate(string $hebrew, ?string $gloss = null): string
+    {
+        return $this->render($hebrew, $gloss)['text'];
+    }
+
+    /** Whether a configured name transliteration was used for this word. */
+    public function usesOverride(string $hebrew, ?string $gloss = null): bool
+    {
+        return $this->render($hebrew, $gloss)['override'];
+    }
+
+    /** @return array{text: string, override: bool} */
+    private function render(string $hebrew, ?string $gloss): array
     {
         $lookup = $this->tokenizer->lookupForm($hebrew);
-        $normalized = $this->tokenizer->normalize($lookup);
+        $override = false;
+        $parts = [];
 
-        if (($properName = $this->properNameOverride($lookup, $normalized)) !== null) {
-            return $properName;
+        // Each maqaf-joined part is rendered on its own, so a name in a
+        // compound keeps the hyphens of the words before it (el-benei-Laman).
+        foreach (preg_split('/\x{05BE}/u', $lookup) ?: [$lookup] as $part) {
+            $name = $this->properName($part, $gloss);
+            $override = $override || $name !== null;
+            $parts[] = $name ?? $this->transliteratePart($part);
         }
 
-        $override = config("hebrew.transliteration_overrides.{$normalized}");
-        if (is_string($override) && $override !== '') {
-            return $override;
-        }
-
-        $parts = preg_split('/\x{05BE}/u', $lookup) ?: [$lookup];
-
-        return implode('-', array_values(array_filter(array_map(
-            fn (string $part): string => $this->transliteratePart($part),
-            $parts,
-        ))));
+        return ['text' => implode('-', array_values(array_filter($parts))), 'override' => $override];
     }
 
     private function transliteratePart(string $hebrew): string
@@ -82,11 +94,12 @@ class HebrewTransliterator
                 $consonant = '';
             }
 
-            if ($letter === 'י' && $vowel === '' && $index > 0) {
+            if ($letter === 'י' && $vowel === '' && $index > 0 && ! $hasDagesh) {
                 $previousMarks = $clusters[$index - 1]['marks'];
                 if (str_contains($previousMarks, "\u{05B4}")) {
                     $consonant = '';
-                } elseif ($index === $count - 1 && str_contains($previousMarks, "\u{05B5}")) {
+                } elseif ($index === $count - 1 && preg_match('/[\x{05B5}\x{05B7}\x{05B8}]/u', $previousMarks) === 1) {
+                    // Final -ei / -ai: יְמֵי yemei, אֵלַי elai, אֲדֹנָי adonai.
                     $consonant = 'i';
                 } elseif ($this->endsInVowel($output)) {
                     $consonant = '';
@@ -95,6 +108,15 @@ class HebrewTransliterator
 
             if ($index === $count - 1 && $vowel === '' && in_array($letter, ['א', 'ה'], true)) {
                 $consonant = $letter === 'ה' && ! $this->endsInVowel($output) ? 'h' : '';
+            }
+
+            // Furtive patah is sounded before its final guttural: רוּחַ ruach, גָּבֹהַּ gavoah.
+            if ($index === $count - 1 && $vowel === 'a' && $index > 0
+                && ($letter === 'ח' || ($letter === 'ה' && $hasDagesh))
+                && ($this->explicitVowel($clusters[$index - 1]['marks']) !== '' || $this->endsInVowel($output))) {
+                $output .= 'a'.($letter === 'ח' ? 'ch' : 'h');
+
+                continue;
             }
 
             $output .= $consonant.$vowel;
@@ -108,6 +130,11 @@ class HebrewTransliterator
     {
         if (str_contains($marks, "\u{05B0}")) {
             if ($index === 0 || ($index > 0 && $this->explicitVowel($clusters[$index - 1]['marks']) === '')) {
+                return 'e';
+            }
+
+            // Under a doubled letter the sheva is vocal (הַלְּחִי ha-lechi), except word-finally (אַתְּ).
+            if (str_contains($marks, "\u{05BC}") && $index < count($clusters) - 1) {
                 return 'e';
             }
 
@@ -137,7 +164,7 @@ class HebrewTransliterator
             }
         }
 
-        if (preg_match('/^ה[\x{05B7}\x{05B8}]/u', $hebrew) === 1 && str_starts_with($output, 'ha') && mb_strlen($output) > 2) {
+        if (preg_match('/^ה[\x{05B7}\x{05B8}]/u', $hebrew) === 1 && str_starts_with($output, 'ha') && preg_match('/[aeiou]/', mb_substr($output, 2)) === 1) {
             $output = 'ha-'.mb_substr($output, 2);
         }
 
@@ -148,31 +175,68 @@ class HebrewTransliterator
         return $output;
     }
 
-    private function properNameOverride(string $hebrew, string $normalized): ?string
+    /**
+     * A configured name for one maqaf part: the part is the name itself, or
+     * the name after inseparable prefixes (ו ה ב כ ל מ ש). Spellings that only
+     * happen to end in a name's letters (חֶלָּמָן, חֲמִשָּׁה, נוּסָם) are not names.
+     */
+    private function properName(string $part, ?string $gloss): ?string
     {
-        foreach ((array) config('hebrew.local_lemmas', []) as $key => $lemma) {
-            if (! str_ends_with($normalized, (string) $key)) {
+        $normalized = $this->tokenizer->normalize($part);
+
+        foreach ($this->names() as $key => $name) {
+            if (! str_ends_with($normalized, $key)) {
                 continue;
             }
 
-            $name = $lemma['transliteration'] ?? null;
-            if (! is_string($name) || $name === '') {
+            $prefixLength = mb_strlen($normalized) - mb_strlen($key);
+            $prefix = mb_substr($normalized, 0, $prefixLength);
+            if ($prefix !== '' && preg_match('/^[והבכלמש]{1,3}$/u', $prefix) !== 1) {
                 continue;
             }
 
-            $prefixLength = mb_strlen($normalized) - mb_strlen((string) $key);
+            if (filled($gloss) && $name['gloss'] !== null && mb_stripos((string) $gloss, $name['gloss']) === false) {
+                continue;
+            }
+
             if ($prefixLength === 0) {
-                return $name;
+                return $name['transliteration'];
             }
 
-            preg_match_all('/[\x{05D0}-\x{05EA}][\p{Mn}]*/u', $hebrew, $clusters);
-            $prefix = implode('', array_slice($clusters[0], 0, $prefixLength));
-            $rendered = $this->transliteratePart($prefix);
+            preg_match_all('/[\x{05D0}-\x{05EA}][\p{Mn}]*/u', $part, $clusters);
+            $rendered = $this->transliteratePart(implode('', array_slice($clusters[0], 0, $prefixLength)));
 
-            return $rendered === '' ? $name : $rendered.'-'.$name;
+            return $rendered === '' ? $name['transliteration'] : $rendered.'-'.$name['transliteration'];
         }
 
         return null;
+    }
+
+    /** @return array<string, array{transliteration: string, gloss: ?string}> */
+    private function names(): array
+    {
+        $lemmas = (array) config('hebrew.local_lemmas', []);
+        $names = [];
+
+        foreach ($lemmas as $key => $lemma) {
+            if (is_string($lemma['transliteration'] ?? null) && $lemma['transliteration'] !== '') {
+                $names[(string) $key] = ['transliteration' => $lemma['transliteration'], 'gloss' => $lemma['gloss'] ?? null];
+            }
+        }
+
+        // Overrides are a transliteration, or ['transliteration' => ..., 'gloss' => ...]
+        // when the English name is needed to tell the name from a homograph.
+        foreach ((array) config('hebrew.transliteration_overrides', []) as $key => $override) {
+            $transliteration = is_array($override) ? ($override['transliteration'] ?? null) : $override;
+            if (! isset($names[(string) $key]) && is_string($transliteration) && $transliteration !== '') {
+                $names[(string) $key] = ['transliteration' => $transliteration, 'gloss' => is_array($override) ? ($override['gloss'] ?? null) : null];
+            }
+        }
+
+        // Longest key first, so a longer name wins over a shorter one it ends with.
+        uksort($names, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+
+        return $names;
     }
 
     private function endsInVowel(string $text): bool
