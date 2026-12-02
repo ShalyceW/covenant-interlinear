@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import InterlinearPassage from '@/components/InterlinearPassage.vue';
 import PublicShell from '@/components/PublicShell.vue';
+import StrongsConcordanceSheet from '@/components/StrongsConcordanceSheet.vue';
 import WordStudyPanel from '@/components/WordStudyPanel.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -15,6 +16,25 @@ const props = defineProps<{
 const showTransliteration = ref(false);
 const showGlosses = ref(true);
 const showEnglish = ref(true);
+const showStrongs = ref(false);
+// The Strong's number clicked under a word, and what it belongs to.
+const strongsCode = ref<string | null>(null);
+const strongsLabel = ref('');
+function openStrongs(
+    code: string,
+    word: { hebrew: string; english_gloss: string | null },
+) {
+    strongsCode.value = code;
+    strongsLabel.value = [word.hebrew, word.english_gloss]
+        .filter(Boolean)
+        .join(' · ');
+}
+// The print page starts with the reader's Strong's setting.
+const printUrl = computed(
+    () =>
+        readerUrl(`/library/${props.book.slug}/${props.chapter.number}/print`) +
+        (showStrongs.value ? '?strongs=1' : ''),
+);
 const SCALE_KEY = 'reader-scale';
 const MIN_SCALE = 0.8;
 const MAX_SCALE = 2.5;
@@ -125,6 +145,10 @@ function go(bookSlug: string, chapter = 1) {
                     ><input v-model="showEnglish" type="checkbox" />
                     English</label
                 >
+                <label class="control"
+                    ><input v-model="showStrongs" type="checkbox" />
+                    Strong’s</label
+                >
                 <div class="ml-auto flex items-center gap-1">
                     <button
                         class="tool-button"
@@ -142,14 +166,7 @@ function go(bookSlug: string, chapter = 1) {
                     >
                         A+
                     </button>
-                    <a
-                        :href="
-                            readerUrl(
-                                `/library/${book.slug}/${chapter.number}/print`,
-                            )
-                        "
-                        target="_blank"
-                        class="tool-button"
+                    <a :href="printUrl" target="_blank" class="tool-button"
                         >Print</a
                     >
                 </div>
@@ -189,7 +206,9 @@ function go(bookSlug: string, chapter = 1) {
                 :show-transliteration="showTransliteration"
                 :show-glosses="showGlosses"
                 :show-english="showEnglish"
+                :show-strongs="showStrongs"
                 @select-word="selectedWord = $event"
+                @strongs="openStrongs"
             />
             <nav
                 class="mt-8 flex justify-between border-t border-stone-300 pt-5 print:hidden"
@@ -211,6 +230,11 @@ function go(bookSlug: string, chapter = 1) {
             </nav>
         </main>
         <WordStudyPanel :word-id="selectedWord" @close="selectedWord = null" />
+        <StrongsConcordanceSheet
+            :code="strongsCode"
+            :label="strongsLabel"
+            @close="strongsCode = null"
+        />
     </PublicShell>
 </template>
 

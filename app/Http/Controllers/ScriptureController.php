@@ -176,7 +176,7 @@ class ScriptureController extends Controller
                 'book_slug' => $occurrence->passage->chapter->book->slug,
                 'chapter' => $occurrence->passage->chapter->number,
                 'word' => $occurrence->hebrew,
-                'words' => $occurrence->passage->hebrewWords->map(fn ($contextWord) => [
+                'words' => $occurrence->passage->hebrewWords->reject(fn (HebrewWord $contextWord) => $contextWord->isLineBreak())->map(fn ($contextWord) => [
                     'id' => $contextWord->id,
                     'hebrew' => $contextWord->hebrew,
                     'is_match' => $contextWord->id === $occurrence->id,

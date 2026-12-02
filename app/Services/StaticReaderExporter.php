@@ -67,10 +67,14 @@ class StaticReaderExporter
                         'english' => $passage->english_text,
                         'book_slug' => $book->slug,
                         'chapter' => $chapter->number,
-                        'words' => $passage->hebrewWords->map(fn (HebrewWord $word) => [$word->id, $word->hebrew])->all(),
+                        'words' => $passage->hebrewWords->reject(fn (HebrewWord $word) => $word->isLineBreak())
+                            ->map(fn (HebrewWord $word) => [$word->id, $word->hebrew])->values()->all(),
                     ];
 
                     foreach ($passage->hebrewWords as $word) {
+                        if ($word->isLineBreak()) {
+                            continue;
+                        }
                         $word->setRelation('passage', $passage->setRelation('chapter', $chapter));
                         $group = $groupOf[$word->id];
                         $words[intdiv($word->id, self::WORD_SHARD)][$word->id] = $this->wordDetails($word, $chapter, $group);
@@ -158,6 +162,7 @@ class StaticReaderExporter
             ->join('passages', 'passages.id', '=', 'hebrew_words.passage_id')
             ->join('chapters', 'chapters.id', '=', 'passages.chapter_id')
             ->whereNotNull('chapters.published_at')
+            ->where('hebrew_words.hebrew', '!=', HebrewWord::LINE_BREAK)
             ->orderBy('hebrew_words.passage_id')
             ->orderBy('hebrew_words.position')
             ->select([

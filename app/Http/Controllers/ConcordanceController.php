@@ -19,6 +19,7 @@ class ConcordanceController extends Controller
 
         if ($search !== '') {
             $words = HebrewWord::query()
+                ->notLineBreak()
                 ->with('lemma')
                 ->whereHas('passage.chapter', fn ($query) => $query->whereNotNull('published_at'))
                 ->where(function ($query) use ($search, $normalized): void {

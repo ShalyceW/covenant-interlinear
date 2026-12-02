@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import HebrewWord from '@/components/HebrewWord.vue';
+import { withLineBreaks } from '@/lib/reader';
 
-defineProps<{
+const props = defineProps<{
     passage: {
         id: number;
         reference: string;
@@ -11,14 +13,24 @@ defineProps<{
             hebrew: string;
             transliteration: string | null;
             english_gloss: string | null;
+            strongs?: string | null;
         }>;
     };
     showTransliteration: boolean;
     showGlosses: boolean;
     showEnglish: boolean;
+    showStrongs?: boolean;
 }>();
 
-defineEmits<{ selectWord: [wordId: number] }>();
+const items = computed(() => withLineBreaks(props.passage.words));
+
+defineEmits<{
+    selectWord: [wordId: number];
+    strongs: [
+        code: string,
+        word: { hebrew: string; english_gloss: string | null },
+    ];
+}>();
 </script>
 
 <template>
@@ -37,14 +49,29 @@ defineEmits<{ selectWord: [wordId: number] }>();
                 lang="he"
                 class="flex flex-wrap items-start justify-start gap-x-1 gap-y-3 text-[length:var(--reader-scale)]"
             >
-                <HebrewWord
-                    v-for="word in passage.words"
-                    :key="word.id"
-                    :word="word"
-                    :show-transliteration="showTransliteration"
-                    :show-glosses="showGlosses"
-                    @select="$emit('selectWord', $event)"
-                />
+                <template
+                    v-for="item in items"
+                    :key="
+                        'word' in item
+                            ? item.word.id
+                            : `break-${item.lineBreak}`
+                    "
+                >
+                    <span
+                        v-if="'lineBreak' in item"
+                        class="h-0 basis-full"
+                        aria-hidden="true"
+                    />
+                    <HebrewWord
+                        v-else
+                        :word="item.word"
+                        :show-transliteration="showTransliteration"
+                        :show-glosses="showGlosses"
+                        :show-strongs="showStrongs"
+                        @select="$emit('selectWord', $event)"
+                        @strongs="$emit('strongs', $event, item.word)"
+                    />
+                </template>
             </div>
         </section>
         <section

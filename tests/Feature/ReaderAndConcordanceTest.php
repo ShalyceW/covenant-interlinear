@@ -6,6 +6,7 @@ use App\Models\Chapter;
 use App\Models\HebrewWord;
 use App\Models\Lemma;
 use App\Models\User;
+use App\Services\ReaderPresenter;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function scriptureChapter(bool $published = true): Chapter
@@ -176,6 +177,58 @@ test('print view uses the same passage and gloss data', function () {
     $this->get('/library/1nefi/1/print')->assertOk()
         ->assertSee('I, Nephi')
         ->assertSee('Nephi');
+});
+
+test('reader words carry their classic Strong\'s number', function () {
+    $presenter = app(ReaderPresenter::class);
+    $number = fn (?string $strongs) => $presenter->strongsNumber(new Lemma(['strongs_number' => $strongs]));
+
+    expect($number('H5892b'))->toBe('H5892')
+        ->and($number('H0591'))->toBe('H591')
+        ->and($number('H3925G'))->toBe('H3925')
+        ->and($number('G2424'))->toBe('G2424')
+        ->and($number('H9005'))->toBeNull()
+        ->and($number(null))->toBeNull()
+        ->and($presenter->strongsNumber(null))->toBeNull();
+
+    $chapter = scriptureChapter();
+    $chapter->passages->first()->hebrewWords()->where('position', 2)->first()->lemma->update(['strongs_number' => 'H1004b']);
+
+    $this->get('/library/1nefi/1')->assertInertia(fn (Assert $page) => $page
+        ->where('chapter.passages.0.words.0.strongs', null)
+        ->where('chapter.passages.0.words.1.strongs', 'H1004'));
+});
+
+test('line-break slashes print as breaks and stay out of the concordance and word study', function () {
+    $chapter = scriptureChapter();
+    $passage = $chapter->passages->first();
+    $passage->hebrewWords()->createMany([
+        ['position' => 3, 'hebrew' => '/', 'normalized' => '/', 'english_gloss' => '/'],
+        ['position' => 4, 'hebrew' => 'בָּא', 'normalized' => 'בא', 'english_gloss' => 'came'],
+        ['position' => 5, 'hebrew' => '/', 'normalized' => '/', 'english_gloss' => '/'],
+    ]);
+
+    $print = $this->get('/library/1nefi/1/print')->assertOk();
+    expect(substr_count($print->getContent(), '<span class="line-break"></span>'))->toBe(1)
+        ->and($print->getContent())->not->toContain('<span class="heb">/</span>');
+
+    $this->get(route('concordance.index', ['q' => '/']))->assertInertia(fn (Assert $page) => $page->has('results', 0));
+
+    $word = HebrewWord::query()->where('normalized', 'נפי')->firstOrFail();
+    $this->getJson("/word-study/{$word->id}")->assertOk()
+        ->assertJsonCount(3, 'occurrences.0.words');
+});
+
+test('print view can show Strong\'s numbers', function () {
+    $chapter = scriptureChapter();
+    $chapter->passages->first()->hebrewWords()->where('position', 2)->first()->lemma->update(['strongs_number' => 'H1004b']);
+
+    $this->get('/library/1nefi/1/print')->assertOk()
+        ->assertSee('<span class="strongs">H1004</span>', false)
+        ->assertDontSee('<body class="show-strongs">', false)
+        ->assertSee('Show Strong’s numbers');
+    $this->get('/library/1nefi/1/print?strongs=1')
+        ->assertSee('<body class="show-strongs">', false);
 });
 
 test('word study keeps Covenant and Biblical occurrence counts separate', function () {

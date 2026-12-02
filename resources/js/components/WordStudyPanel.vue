@@ -522,21 +522,21 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                             {{ study.lemma.transliteration }}
                         </p>
                         <p v-if="study.lemma?.strongs_number">
-                            <strong>Extended Strong’s:</strong>
+                            <strong class="mr-1">Extended Strong’s:</strong>
                             <StrongsText
                                 :text="study.lemma.strongs_number"
                                 @open="openStrongs($event, headword)"
                             />
                         </p>
                         <p v-if="study.lemma?.base_strongs_number">
-                            <strong>Base Strong’s:</strong>
+                            <strong class="mr-1">Base Strong’s:</strong>
                             <StrongsText
                                 :text="study.lemma.base_strongs_number"
                                 @open="openStrongs($event, headword)"
                             />
                         </p>
                         <p v-if="study.lemma?.source_lexical_id">
-                            <strong>Source lexical ID:</strong>
+                            <strong class="mr-1">Source lexical ID:</strong>
                             <StrongsText
                                 :text="study.lemma.source_lexical_id"
                                 @open="openStrongs($event, headword)"

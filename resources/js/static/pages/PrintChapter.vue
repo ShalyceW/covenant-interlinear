@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Static counterpart of resources/views/print/chapter.blade.php.
 import { Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import { withLineBreaks } from '@/lib/reader';
 
 defineProps<{
     book: { name: string; hebrew_name: string | null };
@@ -14,10 +16,17 @@ defineProps<{
                 id: number;
                 hebrew: string;
                 english_gloss: string | null;
+                strongs?: string | null;
             }>;
         }>;
     };
 }>();
+
+// The reader's Print link passes ?strongs=1 when its Strong's option is on.
+const showStrongs = ref(
+    typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('strongs') === '1',
+);
 
 function print() {
     window.print();
@@ -29,6 +38,10 @@ function print() {
     <div class="print-chapter">
         <div class="actions">
             <button type="button" @click="print">Print / Save as PDF</button>
+            <label
+                ><input v-model="showStrongs" type="checkbox" /> Show Strong’s
+                numbers</label
+            >
         </div>
         <header>
             <div>
@@ -45,15 +58,27 @@ function print() {
             <div>
                 <p class="reference">{{ passage.reference }}</p>
                 <div class="words" lang="he" dir="rtl">
-                    <span
-                        v-for="word in passage.words"
-                        :key="word.id"
-                        class="word"
-                        ><span class="heb">{{ word.hebrew }}</span
-                        ><span class="gloss">{{
-                            word.english_gloss || 'unresolved'
-                        }}</span></span
+                    <template
+                        v-for="item in withLineBreaks(passage.words)"
+                        :key="
+                            'word' in item
+                                ? item.word.id
+                                : `break-${item.lineBreak}`
+                        "
                     >
+                        <span v-if="'lineBreak' in item" class="line-break" />
+                        <span v-else class="word"
+                            ><span class="heb">{{ item.word.hebrew }}</span
+                            ><span class="gloss">{{
+                                item.word.english_gloss || 'unresolved'
+                            }}</span
+                            ><span
+                                v-if="showStrongs && item.word.strongs"
+                                class="strongs"
+                                >{{ item.word.strongs }}</span
+                            ></span
+                        >
+                    </template>
                 </div>
             </div>
             <div class="english">{{ passage.english_text }}</div>
@@ -140,14 +165,35 @@ h1 {
     margin-top: 2pt;
     color: #44403c;
 }
+.line-break {
+    flex-basis: 100%;
+    height: 0;
+}
+.strongs {
+    direction: ltr;
+    font:
+        6pt Arial,
+        sans-serif;
+    margin-top: 1pt;
+    color: #92400e;
+}
 .english {
     border-left: 0.5pt solid #d6d3d1;
     padding-left: 12pt;
     line-height: 1.45;
 }
 .actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     padding: 10px 0;
     font-family: Arial, sans-serif;
+}
+.actions label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
 }
 .actions button {
     border: 1px solid #a8a29e;

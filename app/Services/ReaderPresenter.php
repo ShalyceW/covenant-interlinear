@@ -37,9 +37,28 @@ class ReaderPresenter
                     'transliteration' => $word->transliteration,
                     'english_gloss' => $word->english_gloss,
                     'has_lemma' => $word->lemma !== null,
+                    'strongs' => $this->strongsNumber($word->lemma),
                 ])->values()->all(),
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * The classic Strong's number of a word's entry, as concordances such as Blue Letter
+     * Bible number it: STEPBible's extended numbers map to their base (H5892b → H5892,
+     * H0591 → H591). Prefix entries (H9001+) and Book of Mormon entries have none.
+     * resources/js/lib/strongs.ts applies the same rule.
+     */
+    public function strongsNumber(?Lemma $lemma): ?string
+    {
+        $code = $lemma?->strongs_number;
+        if ($code === null || ! preg_match('/^([HG])0*(\d{1,5})[A-Za-z]?$/i', trim($code), $match)) {
+            return null;
+        }
+        $letter = strtoupper($match[1]);
+        $number = (int) $match[2];
+
+        return $number >= 1 && $number <= ($letter === 'H' ? 8674 : 5624) ? $letter.$number : null;
     }
 
     /** @return Collection<int, Book> */

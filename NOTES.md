@@ -262,6 +262,11 @@ link is now `confirmed` and the concordance groups every word by entry.
   חָשַׁב X כְּ־Y "reckon X as Y" with כְּכֹחַ matches the English ("attributed Alma and Amulek's power to the
   devil"), while נֹחַ "rest" or Noah does not fit. The `gloss.check` flag was removed and the reasoning kept in
   `gloss.note`. No glosses are flagged now.
+- 2026-12-02: The 1,961 "/" tokens (brithamashiach's end-of-line marks in poetry) were unlinked from H9014
+  (maqqef), at the user's request; their lemma status is `unresolved` with source `claude-lexical-review`, so
+  enrichment leaves them alone. The reader and both print pages show them as line breaks
+  (`HebrewWord::isLineBreak`, `withLineBreaks` in `resources/js/lib/reader.ts`); the concordance, word-study
+  contexts and static word data skip them.
 - Status after these: see "Checking where things stand".
 
 Query for Phase 6, entries whose definition is a person or place but whose words are not names:

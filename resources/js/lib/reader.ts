@@ -23,3 +23,24 @@ export function appPath(pathname: string): string {
 
     return path.replace(/\/+$/, '') || '/';
 }
+
+/**
+ * brithamashiach.org marks the end of a poetic line with a "/" token (HebrewWord::LINE_BREAK).
+ * Returns the words with each such token replaced by a break, dropping breaks at the start or
+ * end of the passage and repeated breaks.
+ */
+export function withLineBreaks<T extends { hebrew: string }>(
+    words: T[],
+): Array<{ word: T } | { lineBreak: number }> {
+    const items: Array<{ word: T } | { lineBreak: number }> = [];
+    words.forEach((word, index) => {
+        if (word.hebrew.trim() !== '/') {
+            items.push({ word });
+        } else if (items.length && !('lineBreak' in items[items.length - 1])) {
+            items.push({ lineBreak: index });
+        }
+    });
+    if (items.length && 'lineBreak' in items[items.length - 1]) items.pop();
+
+    return items;
+}

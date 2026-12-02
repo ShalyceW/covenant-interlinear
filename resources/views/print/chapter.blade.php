@@ -15,18 +15,22 @@
         .word { display:inline-flex; flex-direction:column; align-items:center; break-inside:avoid; white-space:nowrap; padding:0 2pt; }
         .heb { font-family:'Noto Serif Hebrew','Times New Roman',serif; font-size:15pt; line-height:1.1; }
         .gloss { direction:ltr; font:6.5pt Arial,sans-serif; margin-top:2pt; color:#44403c; }
+        .line-break { flex-basis:100%; height:0; }
+        .strongs { display:none; direction:ltr; font:6pt Arial,sans-serif; margin-top:1pt; color:#92400e; }
+        .show-strongs .strongs { display:block; }
         .english { border-left:.5pt solid #d6d3d1; padding-left:12pt; line-height:1.45; }
-        .actions { margin: 0 auto 16px; max-width: 8.5in; padding: 10px; font-family:Arial,sans-serif; }
+        .actions { margin: 0 auto 16px; max-width: 8.5in; padding: 10px; font-family:Arial,sans-serif; display:flex; align-items:center; gap:14px; }
+        .actions label { display:flex; align-items:center; gap:5px; font-size:13px; }
         @media print { .actions { display:none; } }
     </style>
 </head>
-<body>
-<div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div>
+<body @class(['show-strongs' => request()->boolean('strongs')])>
+<div class="actions"><button onclick="window.print()">Print / Save as PDF</button><label><input type="checkbox" @checked(request()->boolean('strongs')) onchange="document.body.classList.toggle('show-strongs', this.checked)"> Show Strong’s numbers</label></div>
 <header><div><div class="hebrew-title">{{ $book->hebrew_name }}</div><h1>{{ $book->name }} {{ $chapter->number }}</h1></div><small>Hebrew–English Interlinear Covenant of Christ</small></header>
 @foreach ($chapter->passages as $passage)
     <section class="passage">
         <div><p class="reference">{{ $passage->reference }}</p><div class="words" lang="he" dir="rtl">
-            @foreach ($passage->hebrewWords as $word)<span class="word"><span class="heb">{{ $word->hebrew }}</span><span class="gloss">{{ $word->english_gloss ?: 'unresolved' }}</span></span>@endforeach
+            @foreach ($passage->hebrewWords as $word)@if ($word->isLineBreak())@unless ($loop->first || $loop->last)<span class="line-break"></span>@endunless @continue @endif<span class="word"><span class="heb">{{ $word->hebrew }}</span><span class="gloss">{{ $word->english_gloss ?: 'unresolved' }}</span>@if ($strongs = $reader->strongsNumber($word->lemma))<span class="strongs">{{ $strongs }}</span>@endif</span>@endforeach
         </div></div>
         <div class="english">{{ $passage->english_text }}</div>
     </section>
