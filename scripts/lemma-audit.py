@@ -6,6 +6,9 @@
       Only unreviewed links (lemma.source is not claude-lexical-review, manual or editorial) to a
       Strong's entry whose definition shares no key word with the gloss are listed.
 
+  python3 -I scripts/lemma-audit.py list DB OUT.tsv --proposed
+      Phase 6d: every unreviewed link whose status is still "proposed", whether or not it matches the gloss.
+
   python3 -I scripts/lemma-audit.py apply DB LIST.tsv N DECISIONS.tsv OUTDIR
       Rows 1..N of LIST.tsv have been read. Every word in them is written to OUTDIR/links.tsv
       (scripture:lemma-import): its current entry unless DECISIONS.tsv says otherwise, so kept links
@@ -43,21 +46,26 @@ def form_of(hebrew: str) -> str:
     return nfc(re.sub(r"[׃׀:.,;!?]+$", "", hebrew))
 
 
-def list_rows(db_path: str, out_path: str) -> None:
+def list_rows(db_path: str, out_path: str, proposed: bool = False) -> None:
     db = sqlite3.connect(db_path)
     groups = defaultdict(list)
     meta = {}
-    for wid, hebrew, gloss, strongs, headword, definition, alternates, source, ref in db.execute(
+    for wid, hebrew, gloss, strongs, headword, definition, alternates, source, ref, status in db.execute(
         "select w.id, w.hebrew, coalesce(w.english_gloss,''), l.strongs_number, l.hebrew, l.definition, "
-        "l.alternate_definitions, coalesce(json_extract(w.enrichment,'$.lemma.source'),''), p.reference "
+        "l.alternate_definitions, coalesce(json_extract(w.enrichment,'$.lemma.source'),''), p.reference, "
+        "coalesce(json_extract(w.enrichment,'$.lemma.status'),'') "
         "from hebrew_words w join lemmas l on l.id = w.lemma_id join passages p on p.id = w.passage_id "
         "where l.strongs_number is not null order by w.id"
     ):
         if source in PROTECTED:
             continue
-        gw = lc.gloss_words(gloss)
-        if not gw or lc.matches(gw, lc.definition_words(definition or "", alternates)):
-            continue
+        if proposed:
+            if status != "proposed":
+                continue
+        else:
+            gw = lc.gloss_words(gloss)
+            if not gw or lc.matches(gw, lc.definition_words(definition or "", alternates)):
+                continue
         key = (form_of(hebrew), gloss, strongs)
         groups[key].append((wid, ref))
         meta[key] = (headword, re.sub(r"\s+", " ", definition or "")[:60])
@@ -113,7 +121,7 @@ def apply(db_path: str, list_path: str, n: int, decisions_path: str, out_dir: st
 
 if __name__ == "__main__":
     if sys.argv[1] == "list":
-        list_rows(sys.argv[2], sys.argv[3])
+        list_rows(sys.argv[2], sys.argv[3], "--proposed" in sys.argv)
     elif sys.argv[1] == "apply":
         apply(sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5], sys.argv[6])
     else:

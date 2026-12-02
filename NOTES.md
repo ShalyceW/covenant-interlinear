@@ -118,12 +118,13 @@ but worth a later pass.
           combination was read. `list` now returns 0. In the same pass, 717 more maqaf words still linked to a particle
           (or to אֱלֹהִים in phrases such as דְּבַר־הָאֱלֹהִים) were relinked to their main word
           (`scripts/lemma-review/phase6-maqaf-links.tsv`).
-    - [ ] **Phase 6d: the 13,340 links still `proposed`** (5,576 distinct form/gloss/entry combinations). Their
-          entry does share a word with the gloss, but a random sample of 60 still had errors: verb/noun mix-ups
-          (רָשַׁע "wickedness" on the verb, טוֹב "good" on the verb), and occasional wrong entries (תְּנָה־לִּי "give-me!"
-          on קָרָא). Next: review them like 6c (list by form/gloss/entry, read every line), then the remaining ones
-          become reviewed and confirmed, and the concordance can group them. Ask the user whether to do this before
-          or after publishing.
+    - [x] **Phase 6d: the 13,340 links still `proposed`** (5,576 distinct form/gloss/entry combinations), done
+          2026-12-02 with `python3 -I scripts/lemma-audit.py list DB OUT.tsv --proposed` and the same `apply`
+          workflow and decisions file as 6c. Every combination was read. Typical fixes: verb/noun mix-ups (רֶשַׁע,
+          פַּחַד, צָמָא, שֹׁרֶשׁ, קֶרַע now on the noun; פָּעֲלָה, שָׁאֲלָה, פָקְדָה on the verb), wrong homographs (מָוֶת
+          was on מָמוֹת, מִקָּהָל on מַקְהֵל, עִם "with" on עַם "people", תּוֹרֶה "teaches" on תּוֹרָה instead of יָרָה), and
+          maqaf phrases relinked to the head noun (עַם־רָב, עַם־בְּרִית → עַם). `list --proposed` now returns 0, and
+          no word in the database has a lemma status other than `confirmed`.
 
 ### Decisions
 
@@ -249,6 +250,12 @@ but worth a later pass.
 - 2026-12-02: מִשְׁטָר: the 10 glosses reading "order" became "liberty" (every one of those verses says liberty or
   freedom in English; the user asked for the gloss that fits the context). Alma 51:5 keeps "the-government-of"
   (followed by "the-liberty"). Phase 5 done and published.
+- 2026-12-02: Published (commits f6385fa, 41ad414, pushed to main; the static reader deployed).
+- 2026-12-02: Phase 6d finished (11 batches plus a head-noun maqaf pass). The two links still marked
+  `unresolved` (אָבִי, 1 Nephi 2:1-2, already on H1) were confirmed. All 120,787 words are linked and confirmed;
+  50,244 by this review. Glosses changed since the after-audit backup: 52 (for example עַל־עַבְדְּךָ "servant" →
+  "upon-your-servant", צַעַד "their-march" → "march"). Hebrew, transliterations and passage text unchanged.
+  Backup: `storage/app/private/backups/database-2026-12-02-after-phase6d.sqlite`. Not yet re-exported or pushed.
 - Status after these: see "Checking where things stand".
 
 Query for Phase 6, entries whose definition is a person or place but whose words are not names:
@@ -293,8 +300,8 @@ select count(*) from hebrew_words where json_extract(enrichment,'$.lemma.source'
   "exact written form", "unresolved form") and `app/Services/StaticReaderExporter.php`.
 - Tests: `php artisan test` (feature tests `WordEnrichmentTest`, `ScriptureImporterTest`,
   `GlossToolingTest`, `StaticReaderExportTest`, `LemmaReviewTest`).
-- Nothing from this project is committed yet (as of 2026-12-02). The code changes are in the working tree, and
-  the link changes are in `database/database.sqlite`.
+- The database is git-ignored: the review decisions live in `scripts/lemma-review/`, and the published reader
+  reads the static export in `static-reader/public/data/` (`php artisan reader:export-static`, then `npm run build:static`).
 - Reader chapter numbers follow brithamashiach.org's chapters, not verse references.
 - `resources/js/pages/Scripture/Show.vue` had uncommitted changes before this work started.
   They are not part of this project; leave them alone.
