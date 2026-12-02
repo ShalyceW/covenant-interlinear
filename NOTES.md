@@ -209,9 +209,9 @@ Remaining steps, in order:
    data to be worth publishing.
 2. ~~Commit the glossing tooling~~ Done 2026-12-02: the gloss commands, `GlossProvenance`, the
    transliterator fixes, and feature tests (`GlossToolingTest`, `WordEnrichmentTest`) are committed on `static-reader`.
-3. Run `php artisan reader:export-static`, then `npm run build:static` and
-   `npm run preview:static` to spot-check, then commit `static-reader/public/data`.
-   The data is currently untracked and was exported from partial data.
+3. ~~Export and commit the static data~~ Done 2026-12-02: exported from the finished glosses
+   (data version f32b30e31c4abc1e, 120,787 words, 82 MB) and committed `static-reader/public/data`.
+   `npm run build:static` succeeds. A browser spot-check with `npm run preview:static` is still worth doing.
 4. **Ask the user first:** switch GitHub Pages to "GitHub Actions" (repo Settings → Pages,
    currently legacy branch mode). It can also be done with
    `gh api -X PUT repos/ShalyceW/covenant-interlinear/pages -f build_type=workflow`.
