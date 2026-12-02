@@ -3,7 +3,7 @@ import InterlinearPassage from '@/components/InterlinearPassage.vue';
 import PublicShell from '@/components/PublicShell.vue';
 import WordStudyPanel from '@/components/WordStudyPanel.vue';
 import { Head, router } from '@inertiajs/vue3';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { readerUrl } from '@/lib/reader';
 
 const props = defineProps<{
@@ -15,9 +15,33 @@ const props = defineProps<{
 const showTransliteration = ref(false);
 const showGlosses = ref(true);
 const showEnglish = ref(true);
+const SCALE_KEY = 'reader-scale';
+const MIN_SCALE = 0.8;
+const MAX_SCALE = 2.5;
 const scale = ref(1);
+function setScale(value: number) {
+    // Round to one decimal so repeated ±0.1 steps don't drift (1.2000000001).
+    scale.value =
+        Math.round(Math.min(MAX_SCALE, Math.max(MIN_SCALE, value)) * 10) / 10;
+}
+// Remember the reader's size so it survives moving between chapters and books.
+watch(scale, (value) => {
+    try {
+        localStorage.setItem(SCALE_KEY, String(value));
+    } catch {
+        // Storage can be unavailable (private mode); the size still works for this page.
+    }
+});
 const selectedWord = ref<number | null>(null);
 onMounted(() => {
+    try {
+        const saved = Number(localStorage.getItem(SCALE_KEY));
+        if (Number.isFinite(saved) && saved > 0) {
+            setScale(saved);
+        }
+    } catch {
+        // Ignore unavailable storage and keep the default size.
+    }
     const requestedWord = Number(
         new URLSearchParams(window.location.search).get('word'),
     );
@@ -105,14 +129,16 @@ function go(bookSlug: string, chapter = 1) {
                     <button
                         class="tool-button"
                         aria-label="Decrease text size"
-                        @click="scale = Math.max(0.8, scale - 0.1)"
+                        :disabled="scale <= MIN_SCALE"
+                        @click="setScale(scale - 0.1)"
                     >
                         A−
                     </button>
                     <button
                         class="tool-button"
                         aria-label="Increase text size"
-                        @click="scale = Math.min(1.5, scale + 0.1)"
+                        :disabled="scale >= MAX_SCALE"
+                        @click="setScale(scale + 0.1)"
                     >
                         A+
                     </button>
@@ -210,5 +236,9 @@ function go(bookSlug: string, chapter = 1) {
 }
 .tool-button:hover {
     background: var(--color-stone-100, #f5f5f4);
+}
+.tool-button:disabled {
+    cursor: default;
+    opacity: 0.45;
 }
 </style>
