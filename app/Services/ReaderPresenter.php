@@ -93,7 +93,9 @@ class ReaderPresenter
             'english_context' => $word->passage->reference,
             'morphology' => $this->usesSourceMorphology($word) ? $this->morphologyUrl($word->hebrew) : null,
             'supporting_lexicon' => $word->lemma?->source_reference,
-            'annotation' => data_get($word->enrichment, 'sources.annotation'),
+            // sources.annotation is a snapshot from the last enrichment run; the gloss may have
+            // been reviewed since, so prefer the gloss's current source.
+            'annotation' => data_get($word->enrichment, 'gloss.source') ?? data_get($word->enrichment, 'sources.annotation'),
         ];
     }
 

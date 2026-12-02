@@ -79,6 +79,20 @@ test('only administrators can approve proposed glosses from the reader', functio
         ->and($word->fresh()->enrichment['gloss']['source'])->toBe('editorial');
 });
 
+test('confirming a flagged gloss clears its review flag', function () {
+    scriptureChapter();
+    $word = HebrewWord::query()->where('normalized', 'אנכי')->firstOrFail();
+    $word->update(['enrichment' => ['gloss' => ['status' => 'proposed', 'source' => 'claude-contextual', 'check' => 'Spelling differs from the gloss.']]]);
+    $admin = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
+
+    $this->actingAs($admin)->patch(route('words.review', $word), [
+        'field' => 'gloss', 'value' => 'I',
+    ])->assertRedirect();
+
+    expect($word->fresh()->enrichment['gloss'])->not->toHaveKey('check')
+        ->and($word->fresh()->enrichment['gloss']['source'])->toBe('editorial');
+});
+
 test('word study exposes gloss dropdown options only to administrators', function () {
     scriptureChapter();
     $word = HebrewWord::query()->where('normalized', 'נפי')->firstOrFail();

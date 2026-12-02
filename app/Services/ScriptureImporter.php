@@ -352,7 +352,8 @@ class ScriptureImporter
         $candidates = collect($parses)
             ->filter(fn (mixed $parse): bool => is_array($parse) && filled($parse['baseStrongs'] ?? null))
             ->map(function (array $parse): array {
-                $strongs = $this->normalizeStrongs((string) $parse['baseStrongs']);
+                $strongs = LemmaReview::prefixStrongs($parse['lemma'] ?? null, $parse['baseStrongs'])
+                    ?? $this->normalizeStrongs((string) $parse['baseStrongs']);
                 $baseStrongs = $this->baseStrongs($strongs);
                 $fallback = $this->strongsFallback($strongs);
                 $dictionary = $this->dictionaryLemma($strongs);

@@ -14,6 +14,7 @@ class WordEnrichmentService
         private readonly ScriptureImporter $importer,
         private readonly HebrewTokenizer $tokenizer,
         private readonly HebrewTransliterator $transliterator,
+        private readonly LemmaReview $lemmaReview,
     ) {}
 
     /** @return array<string, mixed> */
@@ -70,16 +71,16 @@ class WordEnrichmentService
                         $enrichment = $word->enrichment ?? [];
                     } elseif (($local = $this->localLemma($word)) !== null) {
                         $strongs = $local['strongs_number'] ?? null;
-                        $identity = is_string($strongs)
-                            ? ['strongs_number' => $strongs]
-                            : ['normalized' => $this->tokenizer->normalize($local['hebrew']), 'strongs_number' => null];
-                        $lemma = Lemma::query()->firstOrCreate($identity, [
-                            'hebrew' => $local['hebrew'],
-                            'normalized' => $this->tokenizer->normalize($local['hebrew']),
-                            'transliteration' => $local['transliteration'],
-                            'definition' => $local['gloss'],
-                            'source_reference' => $local['source_reference'] ?? 'local-config://hebrew.local_lemmas',
-                        ]);
+                        // A name with no Strong's number shares the entry that lexical review uses.
+                        $lemma = is_string($strongs)
+                            ? Lemma::query()->firstOrCreate(['strongs_number' => $strongs], [
+                                'hebrew' => $local['hebrew'],
+                                'normalized' => $this->tokenizer->normalize($local['hebrew']),
+                                'transliteration' => $local['transliteration'],
+                                'definition' => $local['gloss'],
+                                'source_reference' => $local['source_reference'] ?? 'local-config://hebrew.local_lemmas',
+                            ])
+                            : $this->lemmaReview->nameLemma($local['hebrew'], $local['gloss']);
                         $word->lemma_id = $lemma->id;
                         if (blank($lemma->transliteration)) {
                             $lemma->transliteration = $local['transliteration'] ?? $this->transliterator->transliterate($lemma->hebrew);
@@ -291,6 +292,13 @@ class WordEnrichmentService
                 continue;
             }
             $gloss = $lemma['gloss'] ?? null;
+            // A longer name can end in the same letters (חֶלָּמָן Helaman ends in
+            // לָמָן Laman); a gloss naming someone else rules the entry out.
+            // A homograph's gloss rules the entry out too (לָבָן "white" is not Laban).
+            $named = (string) preg_replace('/^(?:[a-z]+-)*/', '', (string) $word->english_gloss);
+            if (is_string($gloss) && $gloss !== 'LORD' && $named !== '' && ! str_starts_with($named, $gloss)) {
+                continue;
+            }
             $english = $word->passage->english_text;
             $sourceSaysProperName = (bool) data_get($word->morphology, 'proper_name');
             if (isset($lemma['strongs_number']) || $sourceSaysProperName || (is_string($gloss) && preg_match('/\b'.preg_quote($gloss, '/').'\b/i', $english) === 1)) {
@@ -496,20 +504,8 @@ class WordEnrichmentService
             return;
         }
 
-        if ($word->lemma_id === null) {
-            $lemma = Lemma::query()->firstOrCreate(
-                ['normalized' => $word->normalized, 'strongs_number' => null],
-                [
-                    'hebrew' => $this->tokenizer->lookupForm($word->hebrew),
-                    'transliteration' => $word->transliteration,
-                    'definition' => str_replace('-', ' ', (string) $word->english_gloss),
-                    'source_reference' => 'contextual-analysis://'.$word->passage->reference,
-                ],
-            );
-            $word->lemma_id = $lemma->id;
-            $word->setRelation('lemma', $lemma);
-        }
-
+        // No placeholder dictionary entry is made: a definition copied from
+        // one passage's English is not a lexicon entry (see NOTES.md).
         $enrichment['lemma'] = array_merge($enrichment['lemma'] ?? [], [
             'status' => 'proposed',
             'source' => 'contextual-analysis-provisional-entry',
@@ -715,11 +711,16 @@ class WordEnrichmentService
 
     private function hasManualLemma(HebrewWord $word): bool
     {
+        $source = data_get($word->enrichment, 'lemma.source');
+        // A reviewed decision to leave a word unlinked is kept too.
+        if ($source === LemmaReview::SOURCE) {
+            return true;
+        }
+
         if ($word->lemma_id === null) {
             return false;
         }
 
-        $source = data_get($word->enrichment, 'lemma.source');
         if (in_array($source, ['manual', 'editorial'], true)) {
             return true;
         }

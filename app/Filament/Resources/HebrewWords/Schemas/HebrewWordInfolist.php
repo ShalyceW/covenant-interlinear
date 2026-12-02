@@ -33,6 +33,11 @@ class HebrewWordInfolist
                     ->columnSpanFull(),
                 TextEntry::make('enrichment.lemma.status')->label('Lemma review status')->placeholder('-'),
                 TextEntry::make('enrichment.gloss.status')->label('Gloss review status')->placeholder('-'),
+                TextEntry::make('enrichment.gloss.check')
+                    ->label('Gloss flagged for checking')
+                    ->visible(fn ($record): bool => filled(data_get($record->enrichment, 'gloss.check')))
+                    ->color('warning')
+                    ->columnSpanFull(),
                 TextEntry::make('enrichment.transliteration.status')->label('Transliteration review status')->placeholder('-'),
                 TextEntry::make('enrichment.gloss.source')->label('Gloss source')->placeholder('-'),
                 TextEntry::make('morphology')

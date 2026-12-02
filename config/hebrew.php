@@ -48,15 +48,13 @@ return [
             'hebrew' => 'יִשְׁמָעֵאל',
             'transliteration' => 'Yishmael',
             'gloss' => 'Ishmael',
-            'strongs_number' => 'H3458',
-            'source_reference' => 'https://github.com/openscriptures/morphhb',
+            // Lehi's companion, not the Bible's Ishmael (H3458): a Book of Mormon name entry.
         ],
         'לבן' => [
             'hebrew' => 'לָבָן',
             'transliteration' => 'Lavan',
             'gloss' => 'Laban',
-            'strongs_number' => 'H3837',
-            'source_reference' => 'https://github.com/openscriptures/morphhb',
+            // The Laban of 1 Nephi, not the Bible's Laban (H3837): a Book of Mormon name entry.
         ],
         'צדקיהו' => [
             'hebrew' => 'צִדְקִיָּהוּ',
@@ -163,7 +161,7 @@ return [
         'H2088' => 'this', 'H214' => 'treasure', 'H225' => 'consent',
         'H241' => 'ear', 'H268' => 'behind', 'H270' => 'grasp', 'H311' => 'after',
         'H369' => 'not', 'H376' => 'man', 'H403' => 'surely', 'H430' => 'God',
-        'H835' => 'blessed', 'H853' => 'object-marker', 'H874' => 'make-clear',
+        'H835' => 'blessed', 'H853' => '—', 'H874' => 'make-clear',
         'H905' => 'alone', 'H977' => 'choose', 'H1115' => 'except',
         'H1129' => 'build', 'H1157' => 'behind', 'H1270' => 'iron',
         'H1272' => ['flee', 'go-through'], 'H1362' => 'high', 'H1368' => 'mighty',

@@ -23,6 +23,8 @@ class WordReviewController extends Controller
 
         if ($data['field'] === 'gloss') {
             $word->english_gloss = $data['value'];
+            // An editor confirming the gloss answers any review flag on it.
+            unset($enrichment['gloss']['check']);
             $enrichment['gloss'] = array_merge($enrichment['gloss'] ?? [], [
                 'status' => 'confirmed',
                 'source' => 'editorial',

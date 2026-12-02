@@ -76,6 +76,13 @@ class HebrewWordsTable
                     ->label('Missing lemma')
                     ->nullable()
                     ->attribute('lemma_id'),
+                // Glosses a review flagged with a note under enrichment.gloss.check.
+                TernaryFilter::make('gloss_check')
+                    ->label('Gloss flagged for checking')
+                    ->queries(
+                        true: fn ($query) => $query->whereNotNull('enrichment->gloss->check'),
+                        false: fn ($query) => $query->whereNull('enrichment->gloss->check'),
+                    ),
                 TernaryFilter::make('missing_gloss')
                     ->label('Missing gloss')
                     ->queries(

@@ -20,6 +20,13 @@ const tab = ref<'occurrences' | 'lexicon' | 'morphology' | 'sources'>(
     'occurrences',
 );
 
+// Prefix entries (ב, כ, ל) are stored as "/ל" in the lexicon.
+const headword = computed(() =>
+    String(study.value?.lemma?.hebrew ?? '')
+        .replaceAll('/', '')
+        .trim(),
+);
+
 const morphology = computed<Array<[string, string]>>(() =>
     Object.entries(study.value?.word?.morphology || {}).map(([key, value]) => [
         key,
@@ -260,12 +267,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         </div>
                         <p
                             v-if="study.lemma"
-                            dir="rtl"
-                            lang="he"
                             class="mt-4 text-sm text-stone-600"
                         >
-                            <span dir="ltr" class="mr-2 font-sans">Lemma</span
-                            >{{ study.lemma.hebrew }}
+                            <span class="mr-2 font-sans">Lemma</span>
+                            <span dir="rtl" lang="he">{{ headword }}</span>
                         </p>
                         <p
                             v-if="study.lemma?.strongs_number"
@@ -486,7 +491,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         <p v-if="study.lemma?.hebrew">
                             <strong>Headword:</strong>
                             <span dir="rtl" lang="he" class="ml-2 text-lg">{{
-                                study.lemma.hebrew
+                                headword
                             }}</span>
                         </p>
                         <p v-if="study.lemma?.transliteration">
@@ -505,7 +510,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                             <strong>Source lexical ID:</strong>
                             {{ study.lemma.source_lexical_id }}
                         </p>
-                        <p>
+                        <p class="whitespace-pre-line">
                             {{
                                 study.lemma?.definition ||
                                 'No verified dictionary definition has been assigned.'

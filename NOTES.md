@@ -1,231 +1,300 @@
 # Work-in-progress notes
 
-Handoff notes for continuing three unfinished pieces of work in a later session.
-Last updated: 2026-12-02. Branch: `main` (`static-reader` was merged via PR #1).
+These notes let a later session pick up the current work. Read the whole file before you start.
+Last updated: 2026-12-02. Branch: `main`.
+
+The earlier notes cover enrichment, the contextual glossing pass (including the gloss style
+guide) and the static reader setup. All of that work is finished. Those notes are in git:
+`git show ab6fe41:NOTES.md`.
 
 ---
 
-## 1. Background enrichment of the imported books
+## Current project: link every word to a dictionary entry
 
-All 16 books were imported on 2026-11-30 (`scripture:import <slug> --all`).
-Enrichment (`scripture:enrich <slug> <chapter>`) fills transliterations, lemmas, morphology,
-and rule-based glosses. It was running chapter by chapter in book order and had reached
-**Alma 12** when these notes were written. Each chapter takes about 2–5 minutes, mostly
-waiting on brithamashiach.org.
+### Why
 
-A background job stops when the session that started it ends, so check what is still
-unenriched before doing anything else.
+In the word study panel, the Lexicon tab and the Strong's number appear only when a word is
+linked to a dictionary entry (`hebrew_words.lemma_id` → `lemmas`). Measured on 2026-12-02:
+
+| Problem                                                                                                                                                                                                                  | Words |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Unlinked: the form never occurs in the Hebrew Bible, so brithamashiach.org's morphology lookup (exact written form only) found nothing (`lemma.source = source-not-in-hebrew-bible`)                                     | 7,088 |
+| Unlinked: the lookup returned no parse (`brithamashiach-morphology`, empty `candidates`). Mostly names, and prefixed forms such as בַּמָּשִׁיחַ, הַדִּין                                                                           | 7,769 |
+| Unlinked: preposition + pronoun (לָהֶם, לָכֶם, בָּם). The source parse has lexical id `l`/`b` and Strong's `N/A`, so the importer dropped it                                                                                   | 1,323 |
+| Linked to one of 117 placeholder entries from early 1 Nephi work (`lemmas.source_reference LIKE 'contextual-analysis://%'`). The only definition is the English, with no Strong's (for example אֵל "God" in 1 Nephi 1:14) | 128   |
+| Linked to a Book of Mormon name entry with no Strong's (Nephi, Laman, Lehi, Lemuel, Sam). **This is correct**, because the names are not in the Hebrew Bible                                                             | ~950  |
+
+Total unlinked at the start: 16,180 of 120,787 words (about 9,400 distinct forms), including about 2,800 names.
+While fixing these, many **confirmed links to the wrong entry** turned up; see Phase 6.
+
+Separately, 23,769 words are linked with status `proposed`. The word study panel shows their
+entries, but the concordance groups them by written form ("exact written form") rather than
+by entry, because it groups by entry only for `confirmed` links. That is out of scope here,
+but worth a later pass.
+
+### Plan (do the phases in order; tick them off here as you go)
+
+- [x] **Phase 1: preposition + pronoun forms.** Done 2026-12-02 (see the log).
+- [x] **Phase 2: replace the 117 placeholder entries.** Done 2026-12-02 (see the log).
+- [ ] **Phase 3: names.** Phase 3a is done; 3b and 3c remain.
+    - [x] **3a: names found only in the Book of Mormon, plus unlinked Bible names in Bible passages.** Done
+          2026-12-02 with `scripts/lemma-names.py` (re-run it after any new glossing; it skips what is done).
+    - [x] **3b: shared names.** Done 2026-12-02. Every occurrence was decided in context (see Decisions).
+    - [x] **3c: names written with a maqaf.** Done 2026-12-02.
+    - [x] **3d: New Testament names.** Done 2026-12-02 (the user's decision): New Testament people and places link to
+          Greek Strong's numbers from STEPBible's TBESG lexicon: Jesus G2424 (191 words, previously H3091 Joshua),
+          Mary G3137, John G2491 (the apostle, all three), Nazareth G3478, Bethabara G962. To add more Greek entries:
+          download TBESG from github.com/STEPBible/STEPBible-Data/tree/master/Lexicons, then
+          `php artisan lexicon:import-tbesh TBESG.txt --only=G1234` (only the listed entries are imported).
+- [x] **Phase 4: prefixed and suffixed forms.** Done 2026-12-02. The work is done by hand-reviewing
+      the proposals of `scripts/lemma-candidates.py`, tier by tier:
+    - [x] **Score 3–4** (3,059 forms, 4,925 words): reviewed line by line and imported 2026-12-02.
+          67 forms were corrected. Most corrections are a noun versus a verb (or an adjective) from the right
+          root: רִשְׁעָם "their-wickedness" → רֶשַׁע, not the adjective רָשָׁע; וְהָעֲבָדִים → עֶבֶד, not עָבַד.
+    - [x] **Score 2** (2,176 forms, 2,905 words): reviewed and imported 2026-12-02. About one form in five was
+          wrong. Most wrong matches come from stripping a letter that belongs to the root:
+          צֵאתִי "my-going-out" → צֹאָה "excrement", לָצוּם "to-fast" → צָוָה, בִּשְׁאֹל "in-hell" → לֹא.
+    - [x] **Score 1+ with `--gloss`** (2,084 forms, 2,796 words): reviewed and imported 2026-12-02. The `--gloss`
+          mode proposes entries whose definition contains a key word of the reviewed gloss and whose consonants
+          occur in order in the form. It reaches prefixed verbs (נִכְתְּבוּ, הִתְפַּלַּלְתִּי) that letter-stripping cannot,
+          but about 40% of its score-1 proposals were wrong, so every line was read.
+    - [x] **The rest.** Done 2026-12-02. Forms the scripts could not match were given their root by hand
+          (`scripts/lemma-review/roots.py` turns "form<TAB>root" lines into Strong's numbers). Book of Mormon words
+          that are not names (coins and measures, neas, sheum, maize, ziff, cureloms, cumoms, the compass, the anchor,
+          the letter yod) got "Book of Mormon term" entries (`term` lines, `covenant-term://`).
+          The last 9 unclear words were linked after the user looked them up (2026-12-02), each checked against
+          Biblical Hebrew usage: בְּעֵנָיו → עַיִן H5869a (כַּיָּשָׁר בְּעֵנָיו = "as is right in his eyes", Deut 12:8;
+          gloss was "in-its-time", now "in-his-eyes"); בְּצֻרוֹתָיו and מִבְּצֻרֹתָיו → בָּצַר H1219 (Jer 33:3 בְּצֻרוֹת
+          "hidden things"); הַמַּבְלִיגָה → בָּלַג H1082 (Amos 5:9 הַמַּבְלִיג שֹׁד "brings sudden destruction");
+          מַרְגְּלֹתָם → H4772 (gloss "their-fetters" kept: the author's use of "place of the feet"); וּבִיקֲּחַתְכֶם →
+          יְקָהָה H3349 (Prov 30:17 לִיקֲּהַת; gloss "diligence" → "and-with-your-obedience"); שָׁפְצוּ → חָפֵץ H2654a
+          (no Biblical root שׁפץ; read as "desire"; gloss "they-plotted" → "they-desired"); הִבַּעְתֶּם → נָבַע H5042
+          (Hiphil "pour out, utter"; gloss "you-threatened" → "you-uttered"); כְּנֹחַ → כֹּחַ H3581b "as the power of"
+          (the gloss the user confirmed; the letters spell נֹחַ, so the gloss is flagged for checking). Unlinked: 0.
+    - Titles left out of Phase 3 belong here: Father, Lord, Creator, Redeemer, Savior, Maker, Spirit,
+      Lamb, Gentiles, Jews, Counselor, Wonderful, Holy-One, Desolation.
+
+        **How to review one tier:**
+
+        ```bash
+        python3 -I scripts/lemma-candidates.py database/database.sqlite $SCRATCH/cand.tsv
+        awk -F'\t' '$1==2' $SCRATCH/cand.tsv > $SCRATCH/tier.tsv     # the tier to review
+        # Read it in batches of about 260 lines (form, gloss, proposed headword, definition):
+        awk -F'\t' 'NR>=1 && NR<=260{g=$5; sub(/ x[0-9]+.*/,"",g); printf "%d %s %s=%s %.12s\n", NR, $3, g, $7, $8}' $SCRATCH/tier.tsv
+        # Add each wrong one to scripts/lemma-review/overrides.tsv ("form<TAB>H1234", or "-" to skip it),
+        # and add recurring mistakes to scripts/lemma-review/rules.py. Then:
+        python3 -I scripts/lemma-review/merge.py database/database.sqlite $SCRATCH/tier.tsv \
+          scripts/lemma-review/overrides.tsv scripts/lemma-review/rules.py $SCRATCH/import.tsv
+        php artisan scripture:lemma-import $SCRATCH/import.tsv
+        ```
+
+        **Unicode:** typed Hebrew often orders its vowel marks differently from the stored text, so two
+        identical-looking forms can differ. `merge.py` compares forms in NFC and reports overrides that matched
+        nothing ("overrides not in this file"). Keep that at 0 for the file you merge.
+        Strong's numbers with letter suffixes (H6862a "narrow", H6862b "distress", H4116a "hasten") must be
+        written exactly; `merge.py` lists unknown numbers before anything is imported.
+- [x] **Phase 5: reader fixes and publishing**, done 2026-12-02. The word study panel lays out "Lemma" and the
+      headword left to right (they ran together as "אֵלLemma"), strips the `/` from prefix headwords (`/ל` → ל), and
+      keeps the line breaks of numbered definitions. The Sources tab's "Occurrence annotation" now shows the gloss's
+      current source (`ReaderPresenter::sources`); it showed a stale enrichment value such as
+      "insufficient-contextual-evidence". To publish again: `php artisan reader:export-static`,
+      `npm run build:static`, `composer ci:check`, commit `static-reader/public/data`, push to `main` (GitHub Actions
+      deploys).
+- [ ] **Phase 6: audit wrong confirmed links** (found during phases 1–3; not part of the original question).
+    - [x] **Words linked to a person or place while their gloss is an ordinary word** (2,523 words), done
+          2026-12-02: בְּנֵי־לָמָן "the-sons-of-Laman" (was "Bani"), מֶלֶךְ "king" (was "Melech"), דִּבְרֵי (was "Dibri"),
+          אָחִי (was "Ahi"), חַיִל (was "Helech"), חֹדֶשׁ (was "Hodesh"), אָדָם "man" (H121 → H120), and others. Real Bible
+          names inside such glosses ("to-Moses", "the-Egyptians", Isaiah's place names) were kept. Reviewed with
+          `scripts/lemma-candidates.py --gloss --ids FILE`.
+    - [x] **Entries showing a person's or place's sense** (63 entries), done 2026-12-02 with
+          `php artisan lexicon:import-tbesh TBESH.txt --repair-name-senses`: H1540 now shows גָּלָה "reveal"
+          (was "Heglam"), and נָהָר, זַיִת, גִּבְעָה, סוּס, חַיִל, קֶדֶם and others show their ordinary sense.
+          `StepBibleLexiconImporter::primarySense` now makes this the default for new imports.
+    - [x] **Unreviewed links whose entry shares no word with the reviewed gloss** (14,508 words, about 7,100
+          form/gloss/entry combinations), done 2026-12-02 with `scripts/lemma-audit.py` (see its docstring): `list`
+          writes the remaining combinations, most words first; decisions go in
+          `scripts/lemma-review/audit-decisions.tsv`; `apply` writes lemma-import and gloss-import files for the rows
+          read, keeping the current entry for every row without a decision, so kept links become reviewed. Every
+          combination was read. `list` now returns 0. In the same pass, 717 more maqaf words still linked to a particle
+          (or to אֱלֹהִים in phrases such as דְּבַר־הָאֱלֹהִים) were relinked to their main word
+          (`scripts/lemma-review/phase6-maqaf-links.tsv`).
+    - [ ] **Phase 6d: the 13,340 links still `proposed`** (5,576 distinct form/gloss/entry combinations). Their
+          entry does share a word with the gloss, but a random sample of 60 still had errors: verb/noun mix-ups
+          (רָשַׁע "wickedness" on the verb, טוֹב "good" on the verb), and occasional wrong entries (תְּנָה־לִּי "give-me!"
+          on קָרָא). Next: review them like 6c (list by form/gloss/entry, read every line), then the remaining ones
+          become reviewed and confirmed, and the concordance can group them. Ask the user whether to do this before
+          or after publishing.
+
+### Decisions
+
+- Book of Mormon people and places get their own name entries even when they share a Bible name
+  (the user, 2026-12-02). Bible people and places mentioned in the text keep their Strong's numbers.
+  Decide each occurrence of a shared name from context; for example, Samuel in 3 Nephi 20:24 is the Bible's
+  Samuel (H8050), as the user confirmed.
+- Who a shared name refers to, decided in context (2026-12-02; the lists are in the progress log):
+    - **Jacob**: the patriarch, except Nephi's brother (1 Nephi 18; 2 Nephi 2:1-2, 5:6, 5:26, 6:1-2, 6:8, 10:1,
+      11:1-3, 31:1; the whole book of Jacob; Words of Mormon 1:3; Alma 3:6-7; Mormon 1:8 "sons of Jacob"), the
+      Zoramite Jacob (Alma 52), king Jacob and the city of Jacob (3 Nephi 7, 9:8-9).
+    - **Joseph**: the patriarch, except Lehi's son (1 Nephi 18; 2 Nephi 3:1, 3:3, 3:22, 3:25, 5:6, 5:26;
+      Jacob 1:13, 1:18; Alma 3:6-7; Mormon 1:8).
+    - **Noah**: king Noah and the city of Noah, and Noah in Ether 7; the Bible's Noah in Alma 10:22,
+      3 Nephi 22:9 and Ether 6:7.
+    - **Samuel**: Samuel the Lamanite, except 3 Nephi 20:24 (the Bible's Samuel).
+    - **Nimrod**: the Bible's Nimrod in Ether 2:1-4 (the valley named for him); Cohor's son in Ether 7:22.
+    - **Jerusalem**: the Bible city (also "New Jerusalem"), except the Lamanite city in Alma 21:1-4 and 24:1
+      and the city destroyed in 3 Nephi 9:7.
+    - **Ammon**: the Book of Mormon Ammon, except 2 Nephi 21:14 (the Ammonites, H5983).
+    - Always Book of Mormon: Aaron, Ishmael, Laban, Gideon, Benjamin, Lehi, Lemuel, Jared, Ether, Helam,
+      Helem, Heth, Kish, Levi, Seth, Nimrah, Gilgal, Shem, Amos, Joshua, Boaz, Gilead, Ramah, Gad, Sidon,
+      Judea, Ammah.
+    - Always Bible: Israel, Moses, Adam, Eve, Abraham, Isaac, Isaiah, Jeremiah, Egypt, Judah, Zion,
+      Babylon, Ephraim, Zedekiah, David, Solomon, Cain, Abel, Malachi, Melchizedek, Salem, Canaan
+      ("the language of Canaan"), and the places in the Isaiah chapters.
+- Phrases joined with a maqaf link to their main word. Particles (אֶת, עִם, אֶל, עַל, מִן) are not
+  main words, so אֶת־עַלְמָא links to Alma. In a construct chain, the main word is the head noun
+  (מֶלֶךְ־יְהוּדָה → H4428 king).
+- Prefix-only parses: ב H9003, כ H9004, ל H9005 (STEPBible extended Strong's), and מ H4480a (מִן).
+
+### Review rules (phases 2–6)
+
+- Links made in review get `enrichment.lemma = {status: confirmed, source: claude-lexical-review}`, with the
+  replaced link kept under `enrichment.lemma.previous`. Enrichment re-runs never overwrite them
+  (`WordEnrichmentService::hasManualLemma`).
+- `scripture:lemma-import FILE [--dry-run]`, tab-separated lines: `word_id<TAB>H2403` (link to that
+  Strong's), `word_id<TAB>-` (leave unlinked), or `word_id<TAB>name<TAB>עַלְמָא<TAB>Alma` (the Book of
+  Mormon name entry, created on first use). An unknown Strong's number stops the import before anything
+  is written. `manual`/`editorial` links are never changed.
+- Choose the entry for the word's meaning in this passage, not only its letters. The
+  English gloss and the brithamashiach.org English line decide between homographs.
+- Prefixes and suffixes do not get their own entry. Link the word to its main word
+  (מֵחַטֹּאתֵיכֶם → חַטָּאת H2403). Words that are only a preposition plus a pronoun link to
+  the preposition (Phase 1).
+- When nothing fits, leave the word unlinked rather than forcing a match.
+- Check every choice against ancient Biblical Hebrew (the user, 2026-12-02): the sense the word has in the
+  Hebrew Bible, and Bible verses with the same form, not modern Hebrew meanings.
+- Correct glosses that are inaccurate (the user, 2026-12-02; this replaces the earlier "never change glosses"
+  rule). The Hebrew words themselves are never changed. Write corrections with
+  `php artisan scripture:gloss-import FILE --revise` (lines `word_id<TAB>gloss`): the gloss gets source
+  `claude-contextual`, which enrichment re-runs keep, and the old gloss is kept under `enrichment.gloss.previous`.
+  Keep the gloss style (hyphenated, prefixes spelled out: "and-with-your-obedience").
+- Standalone אֵת (the direct-object marker) is glossed "—", as it has no English equivalent (the user
+  rejected "object-marker", 2026-12-02); `config/hebrew.php` uses "—" for H853 too.
+- Brithamashiach uses מִשְׁטָר (Biblical "rule, authority", H4896) for "liberty"; its 35 glosses are split
+  between "liberty" and "order". Ask the user which to use before changing them.
+- A gloss that needs a human check gets a note under `enrichment.gloss.check`; the admin word list has a
+  "Gloss flagged for checking" filter, and confirming the gloss in the reader clears the note.
+
+### Progress log
+
+- 2026-12-02: Diagnosis done (numbers above). Plan agreed with the user.
+- 2026-12-02: Backup before any review links: `storage/app/private/backups/database-2026-12-02-before-lemma-review.sqlite`.
+- 2026-12-02: Built `scripture:lemma-import` (`app/Console/Commands/ImportLemmaLinks.php`) and
+  `App\Services\LemmaReview`, with tests in `tests/Feature/LemmaReviewTest.php`. Enrichment now keeps
+  reviewed links and no longer creates placeholder entries (`applyContextualProvisionalLemma`).
+  `applyLexiconPayload` maps prefix-only parses through `LemmaReview::prefixStrongs`. `localLemma` no longer
+  links a word whose gloss names someone else (חֶלָּמָן Helaman was linked to Laman).
+- 2026-12-02: Phase 1 done. 2,217 words whose source parses include a preposition-only reading were linked to
+  H9003/H9004/H9005/H4480a, except real verbs (לְכָה `come!`, בָּנוּ `they-built`; one בָּנוּ `had-built` went from
+  H935 to H1129). Then 101 more preposition + pronoun forms with no such parse were relinked by gloss. Many of them
+  had been confirmed links to the wrong entry: לִי → H7121 "call", לְךָ → H3212 "go", בּוֹ → H8055 "rejoice",
+  לָהֶם → H3859, לוֹ → H7592 "ask"/H3863 "if".
+- 2026-12-02: Phase 2 done. The 123 remaining placeholder words were linked to real entries (אֵל → H410, אֶת־נַפְשׁוֹ →
+  H5315, מֶלֶךְ־יְהוּדָה → H4428, רַבַּת־פֶּרִי → a Bountiful name entry, …) and the 117 placeholders were deleted.
+  A dry-run `scripture:enrich 1nefi 1` keeps every reviewed link.
+- 2026-12-02: Phase 3a done. 2,583 words were linked to 175 Book of Mormon name entries, or to Bible Strong's for
+  Jerusalem, Eve, Jordan, David, Solomon, Jeremiah, Samaria, Shinar, Hamath and Carchemish. That included
+  confirmed links to the wrong entry: אֶת־/אֶל־/עַל־ + name → H853/H413/H5922, Helaman → Laman, Zoram → "rock",
+  Gid → "coriander", Omer → the "omer" measure, Com → "arise", Mulek → "reign", Nehor → "nostril". The older
+  name entries (Nephi, Laman, Lehi, Lemuel, Sam, Sariah) now use the same definition format. An unused
+  Jerusalem entry with no Strong's number was deleted.
+- 2026-12-02: Phase 3b done. 786 shared-name words were linked by the decisions above. That included
+  fixes: אֵל/אֱלֹהִים "God" words linked to H6214 Asahel, H6005 Immanuel or H411 → H410/H430; Isaac → H6711
+  "laugh"; Cain → H7013; Ahaz → H270; Zion → H6724; Adam → H120.
+  `config/hebrew.php`: Laban and Ishmael are now Book of Mormon names. Config names without a Strong's
+  number use `LemmaReview::nameLemma`. `localLemma` now skips a word whose gloss is not that name, and that
+  exposed 55 wrong links, now fixed: וַיּוֹסֶף "and-continued" → Joseph (now H3254), לָבָן "white" → Laban
+  (H3836), חֲמִשָּׁה "five" → Moses (H2568), כַּנְפֵי → Nephi (H3671), נוּסָם → Sam (H5127).
+- 2026-12-02: Phase 3c done. 279 words: Zarahemla (was H2551 "anger"/H2233 "seed"), Bountiful, Zeezrom
+  (was H2088 "this"), Kishcumen, Zerahemnah, Lehi-Nephi, Seezoram, Cezoram, Ani-Anti, Rameumptom,
+  Jacob-Ugath, Kumenonhi, Angolah and Zenephi; Manti in עַד־מְנָתִי. Name transliterations keep one hyphen per
+  maqaf (Zera-Chemla). Head nouns were kept for Red Sea, Mount Zion and Mount Shelem; Bethabara → H1004b.
+- 2026-12-02: Phase 4, score 3–4 tier done: 4,925 words linked after line-by-line review (67 forms corrected,
+  kept in `scripts/lemma-review/overrides.tsv`). Unlinked words: 7,701.
+- 2026-12-02: Phase 4, score-2 tier done, and the score 3–4 tier re-imported: before NFC matching, 372 of the
+  review corrections had silently not applied. Now 651 forms are corrected (`scripts/lemma-review/overrides.tsv`,
+  632 lines). The Hebrew text, glosses and transliterations are unchanged; only links changed (checked against
+  the backup). Unlinked words: 4,799; links made in review: 13,968.
+- 2026-12-02: Phase 4, `--gloss` tier done: 2,796 words, 655 forms corrected. `overrides.tsv` now holds about
+  1,300 reviewed corrections; a merge over all three reviewed tiers uses every one of them. Unlinked words: 2,003
+  (was 16,180); links made in review: 16,764.
+- 2026-12-02: Phase 4 finished, and Phase 3d (New Testament names → Greek Strong's) done. Unlinked words: 9
+  (was 16,180). `scripts/lemma-names.py` now skips words already decided in review (it would otherwise have
+  relinked the Book of Mormon city Jerusalem to H3389).
+- 2026-12-02: Phase 6, first two parts done (2,523 relinked words; 63 entries switched to their ordinary sense).
+  The Hebrew lexicon (TBESH) and Greek lexicon (TBESG) were downloaded from STEPBible for this; they are not kept
+  in the repo, so download them again when needed.
+- 2026-12-02: The last 9 unlinked words linked (see Phase 4) and 4 of their glosses corrected; כְּנֹחַ (Alma 15:15)
+  flagged for a gloss check. Unlinked words: 0. The user asked that reviews check Biblical Hebrew usage and correct
+  inaccurate glosses (see Review rules).
+- 2026-12-02: Phase 6c started. Batch 1 (172 most frequent combinations, 4,327 words) and the maqaf/particle
+  batch (2,417 combinations, 3,324 words) imported. Fixed: אֶת־מִצְוֺת → מִצְוָה (was מַצּוּת "strife"), שָׁנָה
+  "year" (was "repeat"), עַד "until" (was "perpetuity"), מִן־ phrases linked to מָן "manna", וַיִּרְאוּ "saw"
+  linked to "fear", עֵדוֹת "congregations" linked to "testimony", רִשְׁעָה/רֶשַׁע linked to the adjective, and
+  many more. Glosses: הַשְּׁבוּעָה "the-promise" → "the-oath" (31), standalone אֵת → "—" (211), and others.
+- 2026-12-02: Phase 6c finished (12 batches plus two maqaf passes). Links made in review: 36,902; unlinked: 0.
+  Glosses corrected in review: 348 (for example תַּבְנִית "order" → "pattern", הַשֹּׁפְטִים "the-lawyers" →
+  "the-judges", אָחוּז "percent" → "portion" after Num 31:30, "and-object-marker" → "and"). New Book of Mormon
+  entries: shilum, shum, aleph, tav (letters, like yod). Checked against the backup: Hebrew, transliterations and
+  passage text unchanged. Backup after the audit: `storage/app/private/backups/database-2026-12-02-after-audit.sqlite`.
+- 2026-12-02: מִשְׁטָר: the 10 glosses reading "order" became "liberty" (every one of those verses says liberty or
+  freedom in English; the user asked for the gloss that fits the context). Alma 51:5 keeps "the-government-of"
+  (followed by "the-liberty"). Phase 5 done and published.
+- Status after these: see "Checking where things stand".
+
+Query for Phase 6, entries whose definition is a person or place but whose words are not names:
 
 ```bash
-# Chapters with no enriched words yet (transliteration source missing):
 sqlite3 database/database.sqlite "
-select b.slug, c.number from chapters c join books b on b.id=c.book_id
-where exists (select 1 from passages p join hebrew_words w on w.passage_id=p.id
-  where p.chapter_id=c.id and json_extract(w.enrichment,'$.transliteration.source') is null)
-order by b.position, c.number;"
-
-# Enrich each one listed (run in the background; it takes hours for Alma onward):
-php artisan scripture:enrich alma 13
+select l.strongs_number, l.hebrew, substr(l.definition,1,40), count(w.id) n,
+  sum(substr(w.english_gloss,1,1) between 'a' and 'z') lower_glosses
+from lemmas l join hebrew_words w on w.lemma_id=l.id
+where l.definition like 'A man %' or l.definition like 'A woman %' or l.definition like '§%'
+group by l.id having lower_glosses > 0 order by lower_glosses desc;"
 ```
 
-Notes:
+### Checking where things stand
 
-- The main run (2 Nephi through the Dedication) finished on 2026-11-30. Alma 7–9 failed
-  once on "database is locked" and were re-run.
-- 1 Nephi had only chapter 1 enriched; chapters 2–7 were enriched afterwards. As of
-  2026-11-30 the query above returns nothing: **enrichment is complete**.
-- `config/database.php` now sets a 30-second SQLite busy timeout so concurrent writers
-  wait instead of failing.
+```bash
+# Unlinked words, by reason:
+sqlite3 database/database.sqlite "
+select json_extract(enrichment,'$.lemma.source') src, count(*) words, count(distinct normalized) forms
+from hebrew_words where lemma_id is null group by src order by words desc;"
 
----
+# Phase 3 remaining (prints the counts; the deferred file lists shared and maqaf names):
+python3 -I scripts/lemma-names.py database/database.sqlite /tmp/names.tsv /tmp/names-deferred.tsv
 
-## 2. Contextual glossing pass (done by Claude in-session, no API cost)
-
-**Goal:** every Hebrew word gets an accurate, contextual English gloss. Empty glosses are
-filled, and wrong rule-generated glosses are corrected. Work through the books **in order**:
-2 Nephi → Jacob (`yaakov`) → Enos (`enosh`) → Jarom (`yahram`) → Omni (`ameni`) →
-Words of Mormon (`words-of-mraman`) → Mosiah (`moshiyah`) → Alma → Helaman (`cheleman`) →
-3 Nephi (`3nefi`) → 4 Nephi (`4nefi`) → Mormon (`mraman`) → Ether (`eter`) →
-Moroni (`mroni`) → Dedication (`title`), then 1 Nephi (`1nefi`).
-
-Gloss a book only after enrichment has finished for it (section 1).
-
-### Progress
-
-| Book                               | Chapters (reader numbering) | Status                         |
-| ---------------------------------- | --------------------------- | ------------------------------ |
-| 2 Nephi (`2nefi`)                  | 1–15                        | Done and accepted              |
-| Jacob (`yaakov`)                   | 1–5                         | Done and accepted              |
-| Enos, Jarom, Omni, Words of Mormon | 1 each                      | Done and accepted              |
-| Mosiah (`moshiyah`)                | 1–13                        | Done and accepted              |
-| Alma (`alma`)                      | 1–30                        | Done and accepted              |
-| Helaman (`cheleman`)               | 1–5                         | Done and accepted              |
-| 3 Nephi (`3nefi`)                  | 1–14                        | Done and accepted              |
-| 4 Nephi (`4nefi`)                  | 1                           | Done and accepted              |
-| Mormon (`mraman`)                  | 1–4                         | Done and accepted              |
-| Ether (`eter`)                     | 1–6                         | Done and accepted              |
-| Moroni (`mroni`)                   | 1–10                        | Done and accepted              |
-| Dedication (`title`)               | 1                           | Done and accepted              |
-| 1 Nephi (`1nefi`)                  | 1–7                         | Done and accepted (2026-12-02) |
-
-**The glossing pass is complete (2026-12-02):** no empty glosses remain in any book. Check with:
-`select b.slug, sum(w.english_gloss is null or w.english_gloss='') from hebrew_words w join passages p on p.id=w.passage_id join chapters c on c.id=p.chapter_id join books b on b.id=c.book_id group by b.slug;`
-
-Ether names, as brithamashiach.org spells them: עֶתֶר `Ether` (rule gloss `pray`),
-יֶרֶד/יָרֶד `Jared` (rule gloss `go-down`), אֲחִי יֶרֶד `the-brother-of` `Jared`, כֹּרִיאַנְתּוֹר
-`Coriantor`, כֹרִיאַנְתּוּם `Coriantum`, קוּם `Com`, חֵת `Heth`, חַרְטֹם `Hearthom`, מוֹרִיאָנְתּוֹן
-`Morianton`, רִפְלָכִישׁ `Riplakish`, שֵׁז `Shez`, אִמֵּר `Emer`, עֹמֶר `Omer`, שׁוּלֶה `Shule`,
-כִּיב `Kib`, אוֹרִיָּה `Orihah`, נִמְרֹד `Nimrod`, מֹרִיאַנְכּוּמֶר `Moriancumer`, הַר־שֶׁלֶם
-`Mount` `Shelem`, דֶּסֶרֶת `deseret`, קֹרֵחֹר `Corihor` (Alma's antichrist is `Korihor`), כֹּחוֹר `Cohor`,
-אָכִישׁ `Akish`, חֶצְרוֹן `Esrom`, פָּגָג `Pagag`, מוֹרוֹן `Moron`, נָחֹר `Nehor`, שָׁרֵד `Shared`, שִׁיז `Shiz`, לִיב `Lib`, גִּלְעָד `Gilead`,
-אַמְנִיגַדָּה `Amnigaddah`, עַמְגֵּד `Amgid`, קִים `Kim` (rule gloss `adversary`), קְרוֹם `Corom`, קִישׁ `Kish`,
-שִׁבְלוֹן `Shiblon`, אֶתֶם `Ethem`, אָחָה `Ahah`, שֵׁת `Seth`, נִמְרָה `Nimrah`, אַבְלוֹם `Ablom`, שִׁים `Shim`,
-זֵרִין `Zerin`, עוֹגַת `Ogath`, רָמָה `Ramah`, כָּמְרוֹן `Comron`, שׁוּר `Shurr`, אָגֹשׁ `Agosh`, חֶשְׁלוֹן `Heshlon`,
-רִפְלִיַּנְכּוּם `Ripliancum`, גִלְגָּל `Gilgal`. In Ether, the Hebrew אֶרֶץ הַשְּׁבוּעָה is "the land of
-promise", so gloss שְׁבוּעָה there as `promise`. שְׂרָפִים (snakes) is `fiery`; גִּבּוֹר חַיִל is
-`a-mighty-man-of` `strength`; standalone חֶסֶד is `kindness`, אַהֲבַת חֶסֶד (charity) `the-love-of` `kindness`.
-
-In 1 Nephi, לָבָן is `white` in Lehi's dream (8:5, 8:11, 14:19), not `Laban`.
-Settled in 1 Nephi: when the Spirit speaks or acts as a person (feminine verbs such as וַתֹּאמֶר הָרוּחַ),
-the gloss uses `He` (`and-He-said`, `and-He-carried-me`), following the English "He asked me";
-בְּרִיחַ הַבַּרְזֶל is `the-rod-of` `the-iron`; הַשָּׂטָן follows the English line (`Satan` in 13:29 and 22:15, 22:26).
-
-Propagation check: after each `gloss-propagate`, list that run's propagated glosses (source
-`claude-propagated`, `gloss.at` within the last minutes) with their English line and fix any that don't fit.
-So far the misfits were idioms (לְמַלֵּא יַד "ordain", שֵׁשׁ "fine linen" vs "six") and wording
-that suits one verse but not another (רָעָה, מִלְחָמָה, וַיְהִי).
-
-Glosses settled in 3 Nephi–Mormon, reused by `--suggest`:
-
-- רוּחַ הַקֹּדֶשׁ: `the-Spirit-of` `the-holiness`.
-- חַי־אָנִי: `as-I-live`.
-- הָאָב: `the-Father`; אָבִי when it refers to God: `my-Father`.
-- שׁוּב, where the English says repent: `repent!` / `they-turned`.
-- רִבְבָה: `ten-thousand`.
-- כְּמוֹרָה: `Cumorah`.
-- Malachi, Isaiah 54 and the Sermon at the Temple follow KJV-style wording.
-
-Settled in Moroni: אֱלֹהִים אֲבִי עוֹלָם `God` `Father-of` `eternity`; בִּנְךָ / בְּנוֹ for Christ `your-Son` /
-`his-Son`; מִלֵּא יַד (ordain) `I-fill` `your-hand`; עָנִי וּשְׁפַל־רוּחַ `humble` `and-lowly-of-spirit`;
-בֶּאֱמוּנַת שָׁוְא (unbelief) `in-the-faith-of` `vanity`; תְּמִימִים (complete in Christ) `perfect`.
-
-Reader chapter numbers follow brithamashiach.org's chapters, not verse references. For
-example, reader chapter `2nefi 9` covers 2 Nephi 16:1–22:6.
-
-### Commands (in the repo, uncommitted)
-
-| Command                                                                        | Purpose                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `php artisan scripture:gloss-export <book> <chapter>`                          | Prints the chapter. `hebrew=gloss` is protected; `<id>hebrew=gloss` is a rule/propagated gloss you may correct; `[id]hebrew` is empty and must be glossed.                                                                                                                                                      |
-| `php artisan scripture:gloss-import <file> [--accept=book:chapter] [--revise]` | Applies `word_id<TAB>gloss` lines as `proposed` glosses with source `claude-contextual`. Fills empty and rule-generated glosses only. `--accept` marks the rest of that chapter as reviewed. `--revise` lets you correct earlier `claude-contextual` glosses. It never touches `manual` or `editorial` glosses. |
-| `php artisan scripture:gloss-propagate`                                        | Copies a written form's dominant reviewed gloss to its empty or rule-generated occurrences in every book, when it comes from at least 3 different passages and at least 85% of that form's reviewed passages. Withdraws earlier reuse when no gloss dominates (restoring the prior gloss).                      |
-
-The rules for which glosses may be replaced are in `app/Services/GlossProvenance.php`.
-Enrichment re-runs keep `claude-contextual` and `claude-propagated` glosses.
-
-### Batch loop (several chapters per import)
-
-1. `php artisan scripture:gloss-export <book> 1-4 --suggest > $SCRATCH/gb.txt` and read it
-   in parts. `--suggest` appends `~gloss`, the form's most common reviewed gloss from any
-   book: on `[id]` words as a ready-made gloss, and on `<id>` words when the machine gloss
-   disagrees with it (usually a rule error). Suggestions are only reuse, not context:
-   check each one against the passage and the brithamashiach.org English line.
-2. Write `$SCRATCH/ob.txt`, one `word_id gloss` line per item (space-separated):
-    - every `[id]` word with no suggestion or a wrong one;
-    - every `<id>` word whose gloss is wrong in context; `word_id ~` takes its suggestion.
-
-    Leave correct `<id>` glosses out; `--accept` approves them. Check every `<id>` line
-    before accepting: `--accept` protects whatever is there, including rule errors such as
-    אִם־=`mother`, פֶּן־=`corner`, לוֹ=`ask`, אֶת־הַדָּבָר=`counsellor`, `apartness`.
-
-3. Merge (your lines win over suggestions) and check coverage:
-    ```bash
-    python3 -I scripts/gloss-merge.py $SCRATCH/gb.txt $SCRATCH/ob.txt > $SCRATCH/wb.tsv
-    ```
-    It prints `MISSING:` for any `[id]` still without a gloss, and stops on `id ~` for a
-    word that has no suggestion. An `<id>` word shows no `~` when its gloss already matches
-    the suggestion, so remove such `id ~` lines from the overrides before merging; that gloss
-    then stays as it is and `--accept` approves it.
-4. One import and one propagation for the whole batch:
-   `php artisan scripture:gloss-import $SCRATCH/wb.tsv --accept=<book>:1 --accept=<book>:2 ... --revise`,
-   then `php artisan scripture:gloss-propagate`.
-5. Update the progress table above.
-
-### Gloss style (match it exactly)
-
-- Lowercase, words joined with hyphens: `and-he-said`, `from-the-land-of`, `in-their-ears`.
-- Spell out prefixes: ו `and-`, ה `the-`, ב `in-`/`with-`/`by-`, ל `to-`/`for-`,
-  מ `from-`, כ `as-`/`like-`, ש `that-`.
-- Spell out pronoun suffixes: `his-hand`, `their-fathers`, `to-them`, `me`.
-- Construct forms end in `-of` and always take `the`: `the-words-of`, `the-sons-of`,
-  `to-the-sons-of`, `in-the-eyes-of`. Exceptions: adjective phrases (`hard-of-heart`),
-  quantities (`thousands-of`), and titles (`Prince-of-Peace`).
-- Verbs carry their person: `he-said`, `they-went`, `I-will-write`, `you-were-born`.
-  Imperatives end in `!` (`go!`, `remember!`).
-- Numbers 11–19 are two words: שְׁתֵּים עֶשְׂרֵה is `two` `ten`.
-- וַיְהִי follows its context; it does not need one gloss book-wide:
-    - before a time clause (`when…`, `after…`, `in-the-year…`, `as…`): `and-it-came-to-pass`;
-    - when something comes into being (war, peace, a man, a cry): `and-there-was`;
-    - with a person as subject: `and-he-was` or `and-he-became`;
-    - with a description: `and-it-was`.
-- Proper names are capitalized and spelled as in the brithamashiach.org English line
-  (`Helaman`, `Zerahemnah`, `Isabel`, not a literal reading such as `seed` or `Jezebel`):
-  `Nephi`, `Lehi`, `Laman`, `Zion`. Rule glosses often mangle names (חֶלָּמָן=`Laman`,
-  זֶרַע־חֶמְנָה=`seed`), so check every name. Write יהוה as `LORD`,
-  אֲדֹנָי as `Lord`, and אֱלֹהִים / הָאֱלֹהִים as `God`. Standalone יהוה after a construct
-  word stays `LORD` (`the-commandments-of` `LORD`). הַשָּׂטָן follows the English line:
-  `Satan` or `the-accuser`.
-- With a prefix, LORD takes `the` and the preposition its context calls for:
-  `to-the-LORD`, `in-the-LORD`, `of-the-LORD`, `upon-the-LORD`, `and-the-LORD`,
-  `the-word-of-the-LORD`, `the-LORD's`. Never `to-LORD`.
-- Capitalize `Spirit` only when it's a name or title, matching the brithamashiach.org
-  English: Holy Ghost, Spirit of God/the Lord, His Spirit, the Lamanites' Great Spirit.
-  Human, evil and lying spirits, and "spirit of prophecy", stay lowercase.
-- The object marker אֵת alone is `object-marker`. With a suffix it is the pronoun:
-  אֹתוֹ `him`, אֶתְכֶם `you`, אֹתָם `them`.
-- Poetic line-break tokens `/` get the gloss `/`.
-- For Isaiah passages, KJV wording works well (`the-burden-of`, `the-stem-of`).
-- Follow the passage's English translation where the Hebrew allows. Where they diverge,
-  gloss the Hebrew literally.
-
-### Known pitfalls
-
-- Common rule-generated errors to look out for: `בּוֹ=rejoice` (should be `in-him` or
-  `against-him`); `לְחִי=jaw-of` (`Lehi`); `לִי=call-me` (`to-me`); `לְךָ=go!` (`to-you`);
-  `מִן־...=manna` (`from-...`); `אִם־...=mother` (`if-...`); `כָּל־בָּשָׂר=bear-news`
-  (`all-flesh`); hyphenated compounds glossed as a single word (`בְּנֵי־לָמָן=in-Laman`
-  should be `sons-of-Laman`).
-- About 218 occurrences of הָאָרֶץ were cleared on purpose (`propagation-reverted`). Gloss
-  them in context as `the-land` or `the-earth`.
+# Links made in review so far:
+sqlite3 database/database.sqlite "
+select count(*) from hebrew_words where json_extract(enrichment,'$.lemma.source')='claude-lexical-review';"
+```
 
 ---
 
-## 3. Static GitHub Pages reader (committed on `static-reader`)
+## Useful background
 
-Already built: `php artisan reader:export-static` → `static-reader/public/data`,
-`npm run build:static` → `dist-static/`, and `.github/workflows/static-reader.yml`.
-See the README section "Static reader (GitHub Pages)".
-
-Remaining steps, in order:
-
-1. Wait for enrichment (section 1) and enough of the glossing pass (section 2) for the
-   data to be worth publishing.
-2. ~~Commit the glossing tooling~~ Done 2026-12-02: the gloss commands, `GlossProvenance`, the
-   transliterator fixes, and feature tests (`GlossToolingTest`, `WordEnrichmentTest`) are committed on `static-reader`.
-3. ~~Export and commit the static data~~ Done 2026-12-02: exported from the finished glosses
-   (data version f32b30e31c4abc1e, 120,787 words, 82 MB) and committed `static-reader/public/data`.
-   `npm run build:static` succeeds. A browser spot-check with `npm run preview:static` is still worth doing.
-4. ~~Switch GitHub Pages to "GitHub Actions"~~ Done 2026-12-02 (`build_type: workflow`).
-5. ~~Merge `static-reader` into `main`~~ Done 2026-12-02 via PR #1. The deploy succeeded and
-   https://shalycew.github.io/covenant-interlinear/ serves data version `f32b30e31c4abc1e`.
-
-To refresh later: `php artisan reader:export-static`, commit `static-reader/public/data`,
-and push to `main`.
-
----
-
-## Offered but not started
-
-- Word study panel: show the written form beside each occurrence and add an "only this
-  exact form" filter. Occurrences are grouped by lemma; for example, H853 groups
-  אֵת/אֹתוֹ/אֹתָם, which confused the user.
+- Database: `database/database.sqlite`. Tables: `hebrew_words` (one row per word; `enrichment`
+  JSON holds the transliteration/lemma/gloss provenance), `lemmas` (STEPBible TBESH lexicon
+  plus the entries made by enrichment), `passages`, `chapters`, `books`.
+- The lexicon came from STEPBible (`app/Services/StepBibleLexiconImporter.php`). It already
+  includes the extended Strong's prefix and suffix entries H9001–H9049.
+- Lemma linking: `app/Services/ScriptureImporter.php` (`applyLexiconPayload`,
+  `applyStoredProposal`) and `app/Services/WordEnrichmentService.php`.
+- What the reader shows: `app/Services/ReaderPresenter.php` (`matchType`: "confirmed lemma",
+  "exact written form", "unresolved form") and `app/Services/StaticReaderExporter.php`.
+- Tests: `php artisan test` (feature tests `WordEnrichmentTest`, `ScriptureImporterTest`,
+  `GlossToolingTest`, `StaticReaderExportTest`, `LemmaReviewTest`).
+- Nothing from this project is committed yet (as of 2026-12-02). The code changes are in the working tree, and
+  the link changes are in `database/database.sqlite`.
+- Reader chapter numbers follow brithamashiach.org's chapters, not verse references.
+- `resources/js/pages/Scripture/Show.vue` had uncommitted changes before this work started.
+  They are not part of this project; leave them alone.
